@@ -1,6 +1,6 @@
 # 09 — Tim dan sinkronisasi
 
-> Status: draft v0.2. Layanan hosted; "sinkronisasi" berarti klien (device) dan layanan, bukan merge git.
+> Status: v0.2, disetujui 2026-12-05 (D49). Layanan hosted; "sinkronisasi" berarti klien (device) dan layanan, bukan merge git.
 
 ## 1. Akun, perangkat, dan peran
 | Peran | Boleh |

@@ -1,6 +1,6 @@
 # 14 — Kontrol pengguna dan UX
 
-> Status: draft v0.2. Penangkapan otomatis hanya akan dinyalakan orang bila mereka percaya bisa melihat, mengoreksi, menghapus, dan mematikannya.
+> Status: v0.2, disetujui 2026-12-05 (D49). Penangkapan otomatis hanya akan dinyalakan orang bila mereka percaya bisa melihat, mengoreksi, menghapus, dan mematikannya.
 
 ## 1. Prinsip
 - **Transparan**: pengguna tahu apa yang direkam dan apa yang disuntikkan.

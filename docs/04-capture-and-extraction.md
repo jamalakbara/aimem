@@ -1,6 +1,6 @@
 # 04 — Capture dan ekstraksi
 
-> Status: draft v0.2. Ini bagian yang menyelesaikan masalah "agent tidak mencatat": penangkapan dilakukan sistem dari jejak sesi, bukan oleh agent.
+> Status: v0.2, disetujui 2026-12-05 (D49). Ini bagian yang menyelesaikan masalah "agent tidak mencatat": penangkapan dilakukan sistem dari jejak sesi, bukan oleh agent.
 
 ## 1. Titik penangkapan
 

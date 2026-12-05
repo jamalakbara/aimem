@@ -1,6 +1,6 @@
 # 13 — Evaluasi
 
-> Status: draft v0.2. Evaluasi dibangun **sebelum** fitur lain dan menjadi gerbang lanjut/berhenti. Pertanyaan yang harus terjawab: (1) apakah hal penting tertangkap? (2) apakah yang disuntikkan tepat? (3) apakah agent benar-benar lebih baik dengan memory?
+> Status: v0.2, disetujui 2026-12-05 (D49). Evaluasi dibangun **sebelum** fitur lain dan menjadi gerbang lanjut/berhenti. Pertanyaan yang harus terjawab: (1) apakah hal penting tertangkap? (2) apakah yang disuntikkan tepat? (3) apakah agent benar-benar lebih baik dengan memory?
 
 ## 1. Replay set
 Kumpulan 15–20 kasus awal dari sesi nyata, **dibersihkan** (tanpa secret/data pribadi; boleh disintesis ulang dari sesi nyata). Satu kasus memuat:

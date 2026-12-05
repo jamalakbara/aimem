@@ -3,10 +3,10 @@
 Versi minimal (D48). Aturan lengkap ada di [docs/19-working-agreements.md](docs/19-working-agreements.md); file ini hanya merangkum yang tidak boleh terlewat. Diperbarui di akhir M0.
 
 ## Status
-Proyek baru (v2) di branch `development`, tahap **M0, minggu 1** (lihat [docs/15](docs/15-roadmap-and-milestones.md)). Belum ada kode. `main` menyimpan aimem v1 dan tidak boleh diubah oleh pekerjaan v2.
+Proyek baru (v2) di branch `development`, tahap **M0, minggu 1** (lihat [docs/15](docs/15-roadmap-and-milestones.md)). Dokumen v0.2 disetujui (D49). Ada kerangka Cargo workspace (stub sesuai 17 §2), CI, dan kerangka `aimem-hook` yang fail-open; belum ada logika produk. `main` menyimpan aimem v1 dan tidak boleh diubah oleh pekerjaan v2.
 
 ## Baca dulu
-`docs/README.md`, `00`, `02`, `03`, dokumen untuk area yang disentuh, lalu `15` (milestone paling awal yang belum selesai) dan `16` (keputusan D1–D48 dan pertanyaan terbuka). Pertanyaan terbuka: pakai default yang tercantum, dan catat pilihan di PR.
+`docs/README.md`, `00`, `02`, `03`, dokumen untuk area yang disentuh, lalu `15` (milestone paling awal yang belum selesai) dan `16` (keputusan D1–D50 dan pertanyaan terbuka). Pertanyaan terbuka: pakai default yang tercantum, dan catat pilihan di PR.
 
 ## Yang tidak boleh dilanggar
 1. **`docs/03` adalah kontrak.** Jangan menambah tipe, status, atau field tanpa mengubah 03 di PR yang sama.
@@ -22,7 +22,7 @@ Proyek baru (v2) di branch `development`, tahap **M0, minggu 1** (lihat [docs/15
 - **Satu irisan vertikal per PR**, tes dulu. Tidak ada fitur tim, UI, atau impor sebelum G1 lulus.
 - Perubahan prompt ekstraksi, bobot retrieval, ambang, atau provider disertai hasil eval sebelum/sesudah (13 §3).
 - **Jangan menjalankan eval berbayar (jalankan agent, panggilan LLM ekstraktor/judge) tanpa persetujuan.** Anggaran eval dan API hanya **US$100 total**, berhenti di 80% (D32, 15). Catat biaya tiap putaran.
-- Rust: `rustfmt` dan `clippy` tanpa peringatan; efek samping (jaringan, disk, waktu, LLM, proses) diinjeksikan lewat trait (17).
+- Rust: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, dan `scripts/check-deps.sh` harus lulus (sama dengan CI); `rustfmt` dan `clippy` tanpa peringatan; efek samping (jaringan, disk, waktu, LLM, proses) diinjeksikan lewat trait (17).
 - Prompt dan skema ekstraktor adalah file data berversi, bukan kode terkompilasi (D35).
 - Peninjauan agent independen (D35): PR ditinjau agent/model yang berbeda dari penulisnya; temuan dilampirkan di PR.
 - Commit hanya atas permintaan manusia. Jangan menulis ulang riwayat branch bersama.

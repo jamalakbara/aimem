@@ -1,6 +1,6 @@
 # 15 — Roadmap dan milestone
 
-> Status: draft v0.2. Urutan sengaja membuktikan **loop inti** (tangkap → ekstrak → simpan → suntikkan) pada satu pengguna dan satu agent dulu, sebelum membangun layanan, tim, impor, dan UI. Gerbang (13 §4) menentukan lanjut, ubah arah, atau berhenti.
+> Status: v0.2, disetujui 2026-12-05 (D49). Urutan sengaja membuktikan **loop inti** (tangkap → ekstrak → simpan → suntikkan) pada satu pengguna dan satu agent dulu, sebelum membangun layanan, tim, impor, dan UI. Gerbang (13 §4) menentukan lanjut, ubah arah, atau berhenti.
 
 ## Ringkasan
 

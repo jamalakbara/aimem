@@ -1,6 +1,6 @@
 # 17 — Tech stack dan struktur repo
 
-> Status: draft v0.2 (2026-12-04). **Bahasa diputuskan: Rust untuk seluruh proyek (D34, Jalur B).** Pilihan pustaka konkret di bawah masih usulan dan butuh verifikasi di M0; perubahan dicatat di 16.
+> Status: v0.2, disetujui 2026-12-05 (D49) (2026-12-04). **Bahasa diputuskan: Rust untuk seluruh proyek (D34, Jalur B).** Pilihan pustaka konkret di bawah masih usulan dan butuh verifikasi di M0; perubahan dicatat di 16.
 
 ## 1. Stack
 
@@ -12,7 +12,7 @@
 | CLI | `clap` | |
 | Server hosted | `tokio` + `axum` | Dipilih saat M5 |
 | Klien HTTP (LLM, embedding) | `reqwest` (rustls) | Tidak ada SDK resmi untuk API LLM; dibungkus `LLMProvider` (07 §1) |
-| DB lokal | `rusqlite` dengan SQLite bawaan (`bundled`) | **Verifikasi M0:** FTS5 aktif pada build bundled |
+| DB lokal | `rusqlite` dengan SQLite bawaan (`bundled`) | **Terverifikasi M0 (2026-12-05):** FTS5 aktif pada `rusqlite` 0.43.0 bundled (SQLite 3.54.1), lihat 16 Q16 |
 | DB hosted | Postgres + ekstensi vektor | Klien: `sqlx` atau `tokio-postgres`, dan crate pgvector (**verifikasi** kematangan; pilih di M5) |
 | MCP | SDK Rust (`rmcp`) **atau** implementasi JSON-RPC stdio sendiri yang kecil | **Verifikasi M0** kematangan SDK; protokolnya sederhana sehingga implementasi sendiri layak sebagai cadangan |
 | ID, hash | `ulid`; SHA-256 untuk `turn_key` dan `content_fingerprint` (03 §6) | |
@@ -23,7 +23,7 @@
 | Audit dependensi | `cargo-deny` / `cargo-audit` | Lisensi dan kerentanan |
 | UI web (M8) | Ditentukan saat M8 | Bukan bagian prototipe |
 
-Catatan kinerja hook: crate `aimem-hook` **tidak** boleh memakai `tokio` atau klien HTTP (hook tidak menyentuh jaringan, D11); hanya I/O sinkron, `serde_json`, dan `rusqlite`. Ini menjaga start beberapa milidetik dan ukuran binary kecil. Ukur start dan ukuran di M0 (16 Q16).
+Catatan kinerja hook: crate `aimem-hook` **tidak** boleh memakai `tokio` atau klien HTTP (hook tidak menyentuh jaringan, D11); hanya I/O sinkron, `serde_json`, dan `rusqlite`. Ini menjaga start beberapa milidetik dan ukuran binary kecil. Ukur start dan ukuran di M0 (16 Q16). **Terukur 2026-12-05:** median ~3 ms, biner 2,3 MiB (`tools/hook-bench`).
 
 ### 1.1 Alasan memilih Rust, dan harganya
 Dipilih (D34) karena:
@@ -62,6 +62,8 @@ crates/
   aimem/            CLI `aimem`
   aimem-server/     API hosted, worker ekstraksi, job lifecycle (M5)
   aimem-eval/       Harness replay dan metrik
+tools/              Alat pengembangan, bukan produksi (mis. `hook-bench`)
+scripts/            Skrip CI (mis. `check-deps.sh`, aturan §3)
 fixtures/           Fixture SINTETIS (adapter, eval, vektor uji kontrak); tanpa data nyata
 docs/
 ```

@@ -1,6 +1,6 @@
 # 05 — Injeksi dan retrieval
 
-> Status: draft v0.2. Tujuan: agent mendapat memory yang tepat, sedikit, dan berlabel. Terlalu banyak atau salah justru merugikan; ukur (13).
+> Status: v0.2, disetujui 2026-12-05 (D49). Tujuan: agent mendapat memory yang tepat, sedikit, dan berlabel. Terlalu banyak atau salah justru merugikan; ukur (13).
 
 ## 1. Tiga jalur injeksi
 

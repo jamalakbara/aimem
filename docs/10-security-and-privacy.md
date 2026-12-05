@@ -1,6 +1,6 @@
 # 10 — Keamanan dan privasi
 
-> Status: draft v0.2. Karena layanan **hosted**, kita menyimpan data pelanggan (kode, keputusan bisnis, kadang secret yang lolos). Bagian ini harus direncanakan sejak awal, bukan ditambal belakangan. Aspek hukum di §8 perlu ditinjau ahli.
+> Status: v0.2, disetujui 2026-12-05 (D49). Karena layanan **hosted**, kita menyimpan data pelanggan (kode, keputusan bisnis, kadang secret yang lolos). Bagian ini harus direncanakan sejak awal, bukan ditambal belakangan. Aspek hukum di §8 perlu ditinjau ahli.
 
 ## 1. Aset dan ancaman
 

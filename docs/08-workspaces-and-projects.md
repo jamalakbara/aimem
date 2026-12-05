@@ -1,6 +1,6 @@
 # 08 — Workspace dan proyek
 
-> Status: draft v0.2. Unit utama adalah **workspace**, bukan repo, agar proyek non-kode tercakup.
+> Status: v0.2, disetujui 2026-12-05 (D49). Unit utama adalah **workspace**, bukan repo, agar proyek non-kode tercakup.
 
 ## 1. Apa itu workspace
 Sebuah proyek dengan memory sendiri, anggota, konfigurasi (retensi, provider, aturan pengecualian), dan batas isolasi. Jenisnya: `code`, `non-code`, `mixed` (hanya memengaruhi default: mis. proyek `code` memakai `paths`/`commit_sha`, `non-code` memakai tag/topik/sumber).

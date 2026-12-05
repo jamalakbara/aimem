@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [development]
+  push:
+    branches: [development]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Toolchain comes from rust-toolchain.toml (rustup auto-installs it).
+      - uses: Swatinem/rust-cache@v2
+      - name: rustfmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: dependency rules (docs/17 §3)
+        run: scripts/check-deps.sh
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: test
+        run: cargo test --workspace --locked
+      # Informational only: shared CI runners are too noisy to gate on.
+      # The D35 number is measured on a developer machine (docs/16 Q16).
+      - name: hook start (report)
+        run: |
+          cargo build --release --locked -p aimem-hook -p hook-bench
+          target/release/hook-bench --runs 50 | tee -a "$GITHUB_STEP_SUMMARY"

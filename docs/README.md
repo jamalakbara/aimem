@@ -1,6 +1,6 @@
 # aimem v2 — dokumentasi desain
 
-> Status: **draft v0.2** (2026-12-04). Branch `development`. Kode dan dokumen aimem v1 (notebook berbasis markdown di git) masih ada di branch `main`; lihat [18](18-carry-over-from-v1.md).
+> Status: **v0.2, disetujui pemilik produk 2026-12-05** (D49). Branch `development`. Kode dan dokumen aimem v1 (notebook berbasis markdown di git) masih ada di branch `main`; lihat [18](18-carry-over-from-v1.md).
 
 ## Ringkasan satu halaman
 
@@ -48,7 +48,7 @@ Loop inti: **tangkap → ekstrak → simpan → suntikkan kembali.** Seluruh ren
 - Mulai dari 00, 02, 03, lalu 15 dan 16.
 - Dokumen 03 adalah kontrak: jangan menambah field, status, atau tipe tanpa mengubah dokumen itu.
 - Angka dan ambang yang berlabel *usulan* adalah titik awal untuk disetel lewat evaluasi (13), bukan keputusan.
-- Daftar keputusan bertanggal ada di 16 (D1–D48); pertanyaan yang masih terbuka juga di 16 §3.
+- Daftar keputusan bertanggal ada di 16 (D1–D50); pertanyaan yang masih terbuka juga di 16 §3.
 
 ## Perubahan v0.1 → v0.2 (2026-12-04)
 | Area | Perubahan | Rujukan |
