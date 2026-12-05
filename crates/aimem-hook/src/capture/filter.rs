@@ -1,17 +1,50 @@
 use aimem_redact::clean;
 use aimem_schema::SessionEvent;
 
-pub(super) fn sanitize(event: &mut SessionEvent) -> bool {
-    event.text = if let Some(tool) = &mut event.tool {
-        // Keep names and short errors. Arbitrary argument strings and
-        // successful tool output are excluded from the initial local slice.
-        if !tool.error && tool.name.is_none() {
-            return false;
+#[derive(Clone, Copy)]
+pub(super) enum ToolOutput {
+    Drop,
+    Errors,
+    Full,
+}
+
+impl ToolOutput {
+    pub(super) fn from_setting(value: Option<&std::ffi::OsStr>) -> Self {
+        match value {
+            None => Self::Errors,
+            Some(mode) if mode == "errors" => Self::Errors,
+            Some(mode) if mode == "full" => Self::Full,
+            Some(_) => Self::Drop,
         }
-        tool.args_summary = None;
+    }
+}
+
+pub(super) fn sanitize(event: &mut SessionEvent, tool_output: ToolOutput) -> bool {
+    event.text = if let Some(tool) = &mut event.tool {
+        let limit = match (tool.name.is_some(), tool.error, tool_output) {
+            (true, _, _) => 0,
+            (false, true, ToolOutput::Errors) => 512,
+            (false, _, ToolOutput::Full) => 2048,
+            _ => return false,
+        };
+        tool.args_summary = tool.args_summary.take().and_then(|summary| {
+            let mut fields: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&summary).ok()?;
+            fields.retain(|_, value| match value {
+                serde_json::Value::String(path) => {
+                    !matches!(tool_output, ToolOutput::Drop) && clean(path) == *path
+                }
+                _ => true,
+            });
+            (!fields.is_empty()).then(|| serde_json::to_string(&fields).unwrap_or_default())
+        });
         clean_optional(&mut tool.name);
         clean_identifier(&mut tool.call_id);
-        clean(&event.text).chars().take(512).collect()
+        if limit == 0 {
+            String::new()
+        } else {
+            clean(&event.text).chars().take(limit).collect()
+        }
     } else {
         clean(&event.text)
     };

@@ -2,6 +2,8 @@
 
 mod filter;
 
+use filter::ToolOutput;
+
 use aimem_adapters::{Cursor, FsSource, claude_code};
 use aimem_schema::SessionEvent;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -44,7 +46,10 @@ pub fn run() -> io::Result<()> {
         return Ok(());
     };
     let off = std::env::var_os("AIMEM_OFF").is_some_and(|value| value == "1");
-    capture(&data, stop, off, || Instant::now() < start + CAPTURE_BUDGET)
+    let tool_output = ToolOutput::from_setting(std::env::var_os("AIMEM_TOOL_OUTPUT").as_deref());
+    capture(&data, stop, off, tool_output, || {
+        Instant::now() < start + CAPTURE_BUDGET
+    })
 }
 
 fn read_input(deadline: Instant) -> io::Result<Vec<u8>> {
@@ -115,6 +120,7 @@ fn capture(
     data: &Path,
     stop: claude_code::hook::Stop,
     off: bool,
+    tool_output: ToolOutput,
     time_left: impl Fn() -> bool,
 ) -> io::Result<()> {
     let session = data.join("capture").join(&stop.session_id);
@@ -138,7 +144,7 @@ fn capture(
     let spool = session.join("spool");
     private_dir(&spool)?;
     let (sequence, mut checkpoint) = latest(&spool, &time_left)?;
-    let delta = claude_code::read_delta_from(
+    let delta = claude_code::read_capture_delta_from(
         &mut FsSource::from_file(transcript),
         &checkpoint.cursor,
         DELTA_LIMIT,
@@ -156,7 +162,7 @@ fn capture(
         if !time_left() {
             return Ok(());
         }
-        if event.session_id != stop.session_id || !filter::sanitize(&mut event) {
+        if event.session_id != stop.session_id || !filter::sanitize(&mut event, tool_output) {
             continue;
         }
         checkpoint.turn_key = turn_key(checkpoint.turn_key, &event)?;
@@ -326,7 +332,7 @@ mod tests {
                 entry_id: None,
             },
         };
-        assert!(filter::sanitize(&mut event));
+        assert!(filter::sanitize(&mut event, ToolOutput::Errors));
         assert_eq!(event.text, vector.normalized_text);
 
         let first = turn_key([0; 32], &event).unwrap();
