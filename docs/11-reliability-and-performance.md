@@ -16,7 +16,7 @@
 | `UserPromptSubmit` | p95 ≤ 100 ms (FTS lokal) | Lewati injeksi per-prompt |
 | `PreCompact` / `Stop` / `SessionEnd` | ≤ 100 ms | Hanya append ke spool; pekerjaan lain oleh daemon |
 
-**`SessionStart` memblokir agent** (agent menunggunya sebelum prompt pertama), jadi anggaran ini harus dipasang sendiri. Installer **selalu menulis `timeout` eksplisit** di tiap hook, dan tidak mengandalkan nilai bawaan agent: nilai bawaan batas waktu hook Claude Code tidak terkonfirmasi dari dokumentasi resmi (sumber pihak ketiga saling bertentangan). Perilaku blokir dan latensi nyata diukur di M0 (16 Q16).
+**`SessionStart` memblokir agent** (agent menunggunya sebelum prompt pertama), jadi anggaran ini harus dipasang sendiri. Installer **selalu menulis `timeout` eksplisit** di tiap hook (D53), dan tidak mengandalkan nilai bawaan agent: di kedua agent bawaannya lebih dari 90 detik, dan `SessionStart` yang lambat menunda prompt pertama selama itu (diukur 2026-12-05, 06 §5.1). Di Codex `SessionStart` tidak berjalan sejajar dengan startup, jadi seluruh waktunya menambah latensi; di Claude Code sebagian tertutup startup.
 
 Hook dimulai cepat: tanpa dependensi berat, tanpa inisialisasi model, tanpa membuka koneksi yang tak perlu.
 

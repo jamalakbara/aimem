@@ -10,7 +10,7 @@
 | Prompt pengguna | hook `UserPromptSubmit` | hook `UserPromptSubmit` | Tambah prompt ke spool, suntik record relevan (leksikal lokal) |
 | Sebelum konteks dipadatkan | hook `PreCompact` | hook `PreCompact` | Flush spool, picu ekstraksi (detail hilang saat compaction) |
 | Akhir giliran | hook `Stop` | hook `Stop` | Tambah delta ke spool |
-| Akhir sesi | hook `SessionEnd` | tidak terkonfirmasi (`Stop` + daemon, 06 §4) | Flush akhir, picu ekstraksi |
+| Akhir sesi | hook `SessionEnd` | hook `SessionEnd` (06 §5.1) | Flush akhir, picu ekstraksi |
 | Kapan pun | **daemon** memantau file transkrip | **daemon** memantau log sesi | Menangkap yang terlewat (crash, kill, tanpa hook) |
 
 **Hook adalah jalur utama; daemon adalah jaring pengaman.** Yang terdokumentasi dan stabil dari agent adalah *masukan hook* (`session_id`, `transcript_path`, `cwd`, teks prompt). Format file transkrip **tidak** terdokumentasi dan sering berubah. Maka:
