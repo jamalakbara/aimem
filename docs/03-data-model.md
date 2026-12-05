@@ -1,6 +1,6 @@
 # 03 — Model data (kontrak)
 
-> Status: draft v0.2. Dokumen ini adalah kontrak. Jangan menambah tipe, status, atau field tanpa mengubah dokumen ini di PR yang sama.
+> Status: v0.2, disetujui 2026-12-05 (D49). Dokumen ini adalah kontrak. Jangan menambah tipe, status, atau field tanpa mengubah dokumen ini di PR yang sama.
 
 ## 1. Entitas
 

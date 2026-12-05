@@ -1,6 +1,6 @@
 # 06 — Adapter agent
 
-> Status: draft v0.2 (2026-12-04, diperbarui setelah verifikasi). Target awal: **Claude Code** dan **Codex**. Yang diverifikasi dari dokumentasi resmi ditandai; yang belum ditandai *(verifikasi di M0)*. Rujukan: [Codex hooks](https://developers.openai.com/codex/hooks), [Claude Code hooks](https://code.claude.com/docs/en/hooks).
+> Status: v0.2, disetujui 2026-12-05 (D49) (2026-12-04, diperbarui setelah verifikasi). Target awal: **Claude Code** dan **Codex**. Yang diverifikasi dari dokumentasi resmi ditandai; yang belum ditandai *(verifikasi di M0)*. Rujukan: [Codex hooks](https://developers.openai.com/codex/hooks), [Claude Code hooks](https://code.claude.com/docs/en/hooks).
 
 ## 1. Prinsip kontrak
 | Hal | Status |

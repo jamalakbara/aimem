@@ -1,6 +1,6 @@
 # 01 — Konsep dan glosarium
 
-> Status: draft v0.2
+> Status: v0.2, disetujui 2026-12-05 (D49)
 
 | Istilah | Arti |
 |---------|------|

@@ -1,6 +1,6 @@
 # 19 — Kesepakatan kerja
 
-> Status: draft v0.2. Aturan untuk manusia dan agent yang membangun aimem v2. Versi minimal `AGENTS.md`/`CLAUDE.md` (satu halaman, menunjuk ke dokumen ini) dibuat sebelum irisan kode pertama di minggu 1 dan diperbarui di akhir M0 (D48).
+> Status: v0.2, disetujui 2026-12-05 (D49). Aturan untuk manusia dan agent yang membangun aimem v2. Versi minimal `AGENTS.md`/`CLAUDE.md` (satu halaman, menunjuk ke dokumen ini) dibuat sebelum irisan kode pertama di minggu 1 dan diperbarui di akhir M0 (D48).
 
 ## Dokumen
 1. Dokumen 03 adalah **kontrak**. Jangan menambah tipe, status, atau field tanpa mengubah 03 di PR yang sama. Bila 03 salah atau kurang, usulkan perubahan di PR itu juga.

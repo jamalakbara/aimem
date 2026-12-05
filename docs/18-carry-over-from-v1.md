@@ -1,6 +1,6 @@
 # 18 — Yang dibawa dari v1
 
-> Status: draft v0.2. v1 adalah notebook berbasis markdown di git (branch `main`). v2 berbeda pada penyimpanan (database hosted) dan pengisian (otomatis). Dokumen ini mencatat apa yang layak dipakai ulang. **Jangan menyalin kode tanpa menilai ulang**; mulai dari dokumen dan evaluasi, bukan kode (Q12).
+> Status: v0.2, disetujui 2026-12-05 (D49). v1 adalah notebook berbasis markdown di git (branch `main`). v2 berbeda pada penyimpanan (database hosted) dan pengisian (otomatis). Dokumen ini mencatat apa yang layak dipakai ulang. **Jangan menyalin kode tanpa menilai ulang**; mulai dari dokumen dan evaluasi, bukan kode (Q12).
 
 ## 1. Cara mengambil dari v1
 Semua file v1 ada di `main`. Dari branch `development`:

@@ -1,6 +1,6 @@
 # 07 — Penyedia LLM dan biaya
 
-> Status: draft v0.2. Yang dimaksud "LLM" di sini adalah model yang dipanggil **layanan aimem** untuk ekstraksi (dan opsional dedupe ambigu/rerank/konsolidasi). Bukan Claude Code atau Codex yang kamu pakai bekerja.
+> Status: v0.2, disetujui 2026-12-05 (D49). Yang dimaksud "LLM" di sini adalah model yang dipanggil **layanan aimem** untuk ekstraksi (dan opsional dedupe ambigu/rerank/konsolidasi). Bukan Claude Code atau Codex yang kamu pakai bekerja.
 
 ## 1. Antarmuka
 ```ts

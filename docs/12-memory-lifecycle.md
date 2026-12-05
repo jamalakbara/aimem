@@ -1,6 +1,6 @@
 # 12 — Siklus hidup memory
 
-> Status: draft v0.2. Tanpa ini, memory menumpuk dan basi, lalu agent mengambil keputusan lama dengan percaya diri. Nilai (TTL, ambang) adalah usulan awal untuk disetel lewat evaluasi (13).
+> Status: v0.2, disetujui 2026-12-05 (D49). Tanpa ini, memory menumpuk dan basi, lalu agent mengambil keputusan lama dengan percaya diri. Nilai (TTL, ambang) adalah usulan awal untuk disetel lewat evaluasi (13).
 
 ## 1. Kelas peluruhan
 

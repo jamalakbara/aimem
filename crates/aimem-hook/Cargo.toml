@@ -1,0 +1,16 @@
+[package]
+name = "aimem-hook"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Rules (docs/17 §3, AGENTS.md #2): synchronous I/O only. No tokio, no HTTP
+# client, no aimem-core. Enforced in CI by scripts/check-deps.sh.
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true

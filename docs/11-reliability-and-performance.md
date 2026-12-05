@@ -1,6 +1,6 @@
 # 11 — Keandalan dan performa
 
-> Status: draft v0.2. Aturan utama: **aimem tidak boleh membuat agent lebih lambat atau macet.** Aplikasi yang memperlambat kerja akan langsung dibuang pengguna.
+> Status: v0.2, disetujui 2026-12-05 (D49). Aturan utama: **aimem tidak boleh membuat agent lebih lambat atau macet.** Aplikasi yang memperlambat kerja akan langsung dibuang pengguna.
 
 ## 1. Invarian
 1. Hook **selalu exit sukses** (kode 0) dan tidak pernah menulis keluaran yang merusak sesi, apa pun kegagalannya.
