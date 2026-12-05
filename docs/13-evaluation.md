@@ -1,0 +1,128 @@
+# 13 — Evaluasi
+
+> Status: draft v0.2. Evaluasi dibangun **sebelum** fitur lain dan menjadi gerbang lanjut/berhenti. Pertanyaan yang harus terjawab: (1) apakah hal penting tertangkap? (2) apakah yang disuntikkan tepat? (3) apakah agent benar-benar lebih baik dengan memory?
+
+## 1. Replay set
+Kumpulan 15–20 kasus awal dari sesi nyata, **dibersihkan** (tanpa secret/data pribadi; boleh disintesis ulang dari sesi nyata). Satu kasus memuat:
+
+| Bagian | Isi |
+|--------|-----|
+| `transcripts` | Satu atau lebih sesi sumber (sudah dibersihkan) |
+| `important_facts` | Daftar fakta yang seharusnya tertangkap, diberi label penting/sedang/rendah oleh manusia |
+| `distractors` | Hal yang **tidak** layak dicatat (untuk mengukur noise) |
+| `followup_task` | Tugas lanjutan yang membutuhkan sebagian fakta di atas |
+| `success_check` | Cara menilai tugas berhasil (tes otomatis atau rubrik) |
+
+Transkrip nyata **tidak** dikomit ke repo; simpan di lokasi privat dan referensikan, atau pakai versi sintetis (19).
+
+**Sumber dan pelabelan (anti-bias):**
+- Kasus diambil dari sesi nyata **beberapa proyek** (termasuk riwayat v1 dan sesi pengembangan v2), bukan satu proyek; sertakan beberapa kasus non-kode karena itu bagian dari pembeda (00 §5). Sesi yang membahas desain aimem sendiri bersifat meta dan tidak boleh jadi mayoritas.
+- `important_facts` dan `distractors` **dilabel dan dibekukan sebelum kode ekstraktor ditulis**. Setelah dibekukan, label tidak diubah untuk menyesuaikan hasil; koreksi dicatat sebagai versi baru set.
+- Bagi menjadi set **dev** (boleh dipakai menyetel) dan **held-out** (tidak pernah dipakai menyetel; dibuka hanya untuk keputusan gerbang), seperti praktik evaluasi v1 (18).
+- Versi yang dikomit adalah **sintetis**: ditulis ulang dari sesi nyata dengan fakta dan tingkat kesulitan setara, label diikat ke versi sintetis. Hash sumber asli disimpan secara privat sebagai jejak.
+
+**Lingkungan tugas lanjutan.** `success_check` berupa tes otomatis butuh repo pada keadaan tertentu, sedangkan transkrip sintetis memutus hubungan dengan repo asli. Maka:
+- **Kasus kode:** tiap kasus menyertakan **repo kecil dan commit yang dibekukan**, dibuat khusus dan dikomit (sintetis), konsisten dengan isi transkrip sintetisnya. Dijalankan terisolasi, tanpa jaringan, dependensi dikunci, tes selesai dalam hitungan menit; versi agent, model, dan pengaturan dicatat per putaran.
+- **Kasus non-kode atau tanpa tes:** **rubrik berbobot tertulis**, dibekukan bersama label `important_facts` (sebelum ekstraktor ada).
+- **Biaya penyusunan:** satu kasus = transkrip + label + (repo + tes atau rubrik). Itu pekerjaan besar; mulai dengan **pilot 3–4 kasus** lalu skalakan (15 M0).
+
+## 2. Metrik
+
+**Ekstraksi**
+| Metrik | Definisi |
+|--------|----------|
+| Recall | % `important_facts` yang tercakup record (dinilai pencocokan makna) |
+| Presisi/noise | % record yang cocok dengan `distractors` atau dinilai tak berguna |
+| Duplikasi | Rasio record duplikat per sesi |
+| Penanganan konflik | Supersede benar saat keputusan berubah |
+| Kejujuran bukti | % record dengan evidence valid (substring) |
+
+**Injeksi/retrieval**
+| Metrik | Definisi |
+|--------|----------|
+| recall@k / presisi@k | Fakta yang dibutuhkan tugas lanjutan ada di k teratas |
+| Token tersuntik | Rata-rata per sesi dan per prompt |
+| Tingkat suntik-salah | % suntikan yang tidak relevan/merugikan |
+
+**Ujung ke ujung (yang paling penting)**
+Jalankan `followup_task` dengan agent yang sama: **dengan memory vs tanpa memory** (saklar `AIMEM_OFF=1`).
+| Metrik | Definisi |
+|--------|----------|
+| Keberhasilan tugas | Lulus `success_check` |
+| Giliran dan token | Jumlah giliran dan token sampai selesai |
+| Waktu | Waktu dinding |
+| Pertanyaan balik | Berapa kali agent menanyakan hal yang seharusnya sudah diketahui |
+
+**Operasional**: latensi hook p50/p95, tingkat lewati/cache, biaya token ekstraksi per sesi.
+
+## 3. Penilaian
+- Pencocokan fakta ↔ record: LLM-as-judge dengan **pemeriksaan manual** atas sampel secara berkala; judge dikalibrasi terhadap label manusia.
+- Hasil tiap proses disimpan dengan versi ekstraktor, **versi prompt**, provider, bobot retrieval, dan tanggal agar bisa dibandingkan.
+- Perubahan prompt ekstraksi, bobot retrieval, ambang, atau provider **harus** disertai hasil eval sebelum/sesudah.
+
+## 4. Gerbang (usulan; angka dikalibrasi setelah baseline M0)
+
+| Gerbang | Kriteria | Bila gagal |
+|---------|----------|------------|
+| **G0** (akhir M0) | Harness berjalan; baseline "tanpa memory" tercatat; ≥ 15 kasus berlabel | Lanjutkan penyusunan kasus |
+| **G1** (akhir M1) | Recall fakta penting ≥ ambang awal (usulan 0.6); noise terkendali; keuntungan memory-on atas memory-off **konsisten**; biaya di bawah batas (aturan di §4.1) | Ubah pendekatan ekstraksi/injeksi **sebelum** membangun layanan, tim, atau UI |
+| **GX** (lintas agent, sebelum M5) | Catatan dari sesi Claude terpakai di sesi Codex dan sebaliknya pada replay set lintas agent (diuji lokal, satu store di satu device) | Perbaiki adapter/injeksi Codex; tahan M5 |
+| **GU** (validasi pengguna luar, sebelum M5) | 3–5 developer luar memakai build **lokal** (satu device, Claude dan Codex) ≥ 2 minggu; bentuk **ringan** (1–2 orang) sah dengan bobot bukti lebih lemah (16 D39). **Kriteria dan ambang berupa angka di §4.3**, ditetapkan sebelum calon pertama mulai; hasil dengan n < 3 berlabel "bukti awal" dan hanya membuka M5 terbatas | Ubah produk/pembeda atau berhenti **sebelum** biaya layanan hosted, RLS, dan auth dikeluarkan |
+| **G2** (akhir M3) | Recall dan presisi retrieval memenuhi target yang dikalibrasi; tingkat suntik-salah rendah | Setel ulang retrieval/ekstraksi |
+| **G3** (sebelum meluncurkan tim) | Uji isolasi tenant lulus; anggaran hook terpenuhi di uji kekacauan; satu atau dua tim nyata memakai ≥ 2 minggu dan melaporkan nilai kerja bersama (GU sudah menguji nilai individual) | Tahan peluncuran tim |
+
+### 4.1 Aturan keputusan G1
+1. **Ambang ditulis sebelum hasil keluar**, dikomit di dokumen ini dengan tanggal (angka final menggantikan usulan di tabel).
+2. Setiap kasus dijalankan **≥ 3 kali per kondisi** (memory-on dan memory-off), karena agent tidak deterministik.
+3. Perbandingan berpasangan per kasus (tingkat lulus on vs off), bukan satu kali jalan. G1 lulus hanya bila keuntungan **konsisten**: memory-on ≥ off di mayoritas kasus **dan** tidak ada kemunduran berarti pada kasus yang ditandai penting. Satu kemenangan beruntung tidak dihitung.
+4. Hasil punya tiga kemungkinan: **lulus**, **belum meyakinkan** (perbesar set, mis. ke 30 kasus, lalu ulangi), atau **gagal** (ubah pendekatan, 15 M1). Dengan ~15 kasus, selisih kecil memang tidak meyakinkan; jangan dipaksa menjadi lulus.
+5. **Kalibrasi judge:** minimal 3 kasus dinilai manual penuh (semua fakta di kasus itu); laporkan tingkat kesepakatan judge vs manusia. Di bawah 0,8 (usulan) → perbaiki judge sebelum angkanya dipakai.
+6. **Biaya evaluasi:** 15 kasus × 3 run × 2 kondisi = 90 jalankan agent per putaran; anggarkan sebelum mulai.
+7. **Kriteria biaya produk.** Kualitas saja tidak cukup untuk produk berbayar. Ukur di replay set **median biaya ekstraksi per sesi** dan **per developer-bulan** (asumsi jumlah sesi per bulan ditulis eksplisit), lalu bandingkan dengan batas yang ditetapkan **sebelum hasil keluar**.
+   - **Ditetapkan 2026-12-04, sebelum ada hasil** (16 D31): median < US$0,05 per sesi; per developer-bulan < US$5 dengan asumsi 100 sesi/bulan.
+   - Gagal biaya **tidak otomatis menggugurkan G1**: pertama picu tuas 07 §4 (penyaringan, batch, model lebih kecil, lewati sesi sepele) dan ulangi pengukuran. G1 gugur karena biaya hanya bila, setelah tuas, biaya tetap melampaui batas dan harga yang wajar tidak menutupinya.
+   - Laporkan juga biaya per level penyaringan (04 §2) dan per kandidat ekstraktor (§4.2).
+
+### 4.2 Eksperimen M1 (sebelum default dikunci)
+Dijalankan di set **dev**, lalu pemenang dikonfirmasi di **held-out** (§1).
+
+| Eksperimen | Variabel | Diukur | Yang dikunci |
+|------------|----------|--------|--------------|
+| **Ablation penyaringan keluaran tool** | `drop` / `errors` / `full` (04 §2) | Recall fakta penting (terutama `attempt` dan fakta tak terduga) vs token ekstraksi | Level default (awal: `errors`) |
+| **Perbandingan ekstraktor** (menutup 16 Q1) | Tiga kandidat: satu murah, satu menengah, satu ByteDance (**hanya data sintetis**) | Recall, noise, kejujuran bukti, biaya, latensi | Ekstraktor default untuk data nyata (bukan ByteDance, D15) |
+| **Aturan asal bukti** (04 §3) | Aturan `auto` hanya bila ada bukti pengguna: nyala vs mati | Recall record `auto`, tingkat suntik-salah, hasil tugas | Mempertahankan atau melonggarkan aturan; dampak pada fakta yang hanya diamati agent |
+| **Penjaga gema** (04 §5) | Nyala vs mati | Kenaikan keyakinan palsu pada record yang sering disuntikkan | Konfirmasi aturan |
+
+**Independensi judge:** judge harus dari **keluarga model berbeda** dari ekstraktor yang dinilai, memakai model terkuat yang terjangkau, dan **tetap sama selama satu putaran perbandingan** (judge tidak boleh berganti di tengah perbandingan). Judge dikalibrasi manual (§4.1 butir 5).
+
+**Cek realisme:** karena set yang dikomit sintetis, jalankan juga pemeriksaan kecil secara privat pada sesi nyata (lokal, penyedia non-ByteDance) dan laporkan selisih terhadap hasil sintetis. Versi sintetis yang terlalu bersih dapat melebih-lebihkan recall.
+
+### 4.3 Kriteria GU (ditetapkan 2026-12-04, sebelum calon pertama mulai)
+GU adalah gerbang sebelum biaya terbesar (M5). Angka di bawah **tidak boleh diubah setelah calon pertama mulai**; perubahan hanya sah bila dicatat di 16 sebelum hasilnya dilihat. Berlaku **per calon**, selama ≥ 14 hari memakai build lokal pada proyek nyata.
+
+| # | Kriteria | Ambang |
+|---|----------|--------|
+| 1 | **Retensi tanpa dibujuk** | Capture masih menyala di hari ke-14 dan calon memakainya di minggu ke-2 **tanpa pengingat dari kita**. Setelah onboarding, kontak kita hanya check-in pengumpulan data di hari ke-7 dan ke-14 (bukan ajakan memakai). Permintaan bantuan teknis dicatat terpisah dan tidak dihitung sebagai bujukan |
+| 2 | **Pemakaian nyata** | ≥ 6 sesi tertangkap dalam 14 hari, dengan ≥ 3 di antaranya di minggu ke-2 |
+| 3 | **Nilai konkret** | ≥ 1 laporan konkret **per calon** (tertulis atau wawancara) bahwa memory yang disuntikkan mengurangi penjelasan ulang konteks atau mencegah pengulangan kesalahan, disertai `ref` record atau cuplikan sesi |
+| 4 | **Kualitas catatan** (dilaporkan) | Dari record yang ditinjau di inbox (minimal 20 per calon), ≥ 50% diterima atau dikoreksi, bukan ditolak. Bila < 20 yang ditinjau: "tidak dapat dinilai" |
+| 5 | **Keselamatan** | Nol insiden keamanan/privasi (secret terkirim, data keluar ke tempat tak seharusnya) dan nol kasus hook memblokir atau memperlambat agent sampai calon mematikannya karena itu |
+| 6 | **Hambatan** (dilaporkan) | Hambatan pemasangan dan alasan berhenti dicatat. Berhenti karena produk (bukan jadwal) dihitung gagal untuk calon itu |
+
+**Per calon:** lulus bila kriteria 1, 2, 3, dan 5 terpenuhi. Kriteria 4 dan 6 dilaporkan sebagai konteks.
+
+**Hasil gabungan dan akibatnya:**
+
+| Kondisi | Label | Akibat |
+|---------|-------|--------|
+| ≥ 3 calon luar, ≥ 2/3 lulus, tidak ada pelanggaran kriteria 5 | **GU penuh: lulus** | Membuka M5 dan M6 (M6 tetap lewat G3 sebelum peluncuran tim) |
+| 1–2 calon luar dan **semua lulus** | **Bukti awal** | Membuka **M5 terbatas** saja (15). **Tidak** membuka M6 |
+| Ada calon gagal karena produk, atau kriteria 5 dilanggar | **Belum meyakinkan / gagal** | Perbaiki dan ulangi GU, atau ubah produk; M5 tertahan |
+
+Aturan pelaporan: hasil dengan n < 3 **selalu** dilaporkan dengan label "bukti awal". Pendampingan pemasangan (terutama untuk calon non-developer) dicatat. GU ringan bukan mekanisme untuk melewati gerbang. M6 menunggu total ≥ 3 pengguna luar yang lulus kriteria ini (calon tambahan dapat direkrut selama M5), atau bukti setara.
+
+## 5. Evaluasi per agent
+Injeksi di Codex mungkin berbeda dari Claude (06 §4; perilaku `additionalContext` dan batasnya perlu diverifikasi). Laporkan semua metrik **terpisah per agent**, dan uji skenario lintas agent (catat di Claude, pakai di Codex, dan sebaliknya).
+
+## 6. Pembaruan set
+Tambahkan kasus dari kegagalan nyata (hal penting yang terlewat, suntikan yang menyesatkan). Set evaluasi adalah dokumen hidup; versi dan alasan perubahan dicatat.
