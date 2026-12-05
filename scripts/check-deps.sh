@@ -49,7 +49,7 @@ HTTP_AND_ASYNC=(tokio async-std smol reqwest hyper ureq isahc surf curl attohttp
 
 # Hook: synchronous, no network, no core (AGENTS.md #2, docs/17 §3).
 forbid aimem-hook "hook is sync and offline" "${HTTP_AND_ASYNC[@]}"
-only_internal aimem-hook aimem-schema aimem-adapters
+only_internal aimem-hook aimem-schema aimem-adapters aimem-redact
 
 # Schema has no internal dependencies; adapters only know the schema.
 only_internal aimem-schema
@@ -57,7 +57,7 @@ only_internal aimem-adapters aimem-schema
 
 # Core depends on schema and on traits, not on concrete implementations:
 # no assembling crates, and no storage/network implementation crates.
-only_internal aimem-core aimem-schema aimem-store aimem-providers
+only_internal aimem-core aimem-schema aimem-store aimem-providers aimem-redact
 forbid aimem-core "core uses traits, not concrete implementations" \
   rusqlite sqlx postgres tokio-postgres "${HTTP_AND_ASYNC[@]}"
 

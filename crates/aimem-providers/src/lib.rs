@@ -4,8 +4,10 @@
 //! BytePlus ModelArk and others speak the same `/chat/completions` shape),
 //! used by the eval pilot. Embeddings come later.
 
+#[cfg(feature = "openai-compat")]
 mod openai_compat;
 
+#[cfg(feature = "openai-compat")]
 pub use openai_compat::OpenAiCompat;
 
 /// One chat message.

@@ -32,7 +32,7 @@
 | `supersedes` | ref? | Record yang digantikan |
 | `superseded_by` | ref? | Terisi bila `status=superseded` |
 | `trust` | enum | `verified` \| `auto` \| `unverified` |
-| `confidence` | float 0–1 | Dari ekstraktor; kosong untuk `manual` |
+| `confidence` | float 0–1 | Dari ekstraktor; kosong untuk `manual` atau keluaran pilot v0 yang belum memberi skor (D62) |
 | `scope` | enum | `workspace` \| `personal` \| `private` — aturan lengkap di §2.4 |
 | `content_fingerprint` | text | Hash isi ternormalisasi (judul + badan); dasar dedupe cepat dan tabel `rejection` (§10) |
 | `source_kind` | enum | `session` \| `import` \| `manual` |
@@ -201,3 +201,10 @@ Pemanggilan dan hasil tool adalah **dua event terpisah** yang dipasangkan lewat 
 Spool dipartisi per sesi. Setiap segmen JSONL bernomor memuat satu baris checkpoint, diikuti nol atau lebih baris event. Checkpoint berisi `cursor` adapter (`offset`, `discarding`, `file_id` opsional dengan `dev` dan `ino`, serta `tail_hash`) dan `turn_key` terakhir sebagai larik 32 byte. Baris event berisi `turn_key` (hex kecil) dan `event` (`SessionEvent`, §12), setelah penyaringan. Segmen tanpa event dapat memajukan kursor melewati baris yang diabaikan.
 
 Untuk capture awal, unit rantai §6 adalah satu `SessionEvent` yang lolos penyaringan. Isi yang di-hash adalah UTF-8 JSON ringkas dari larik `[role, text, tool_signature]`. `tool_signature` bernilai `null` atau larik `[name, error]` dengan nama opsional. Teks memakai NFC, LF dan pangkas spasi di ujung setiap baris. Timestamp, locator, argumen, dan ID internal agent dikecualikan dari hash. Kunci dihitung dari byte UTF-8 ID sesi, 32 byte kunci sebelumnya (nol pada awal atau reset), dan 32 byte SHA-256 isi. ID tool dan entri yang lolos penyaringan tetap dipakai sebagai locator, sedangkan ID yang akan berubah karena penyaringan diganti dengan digest SHA-256 yang deterministik agar pasangan tool tetap bisa dicocokkan.
+
+
+## 14. Ekstraksi lokal awal (M1, D62)
+
+SQLite menyimpan record dan evidence bersama dalam payload JSON dengan indeks unik `(workspace_id, content_fingerprint)`. Dedupe awal mempertahankan catatan pertama dengan judul dan badan ternormalisasi yang sama. Tabel internal `consumed_turn` menyimpan kunci unik `(workspace_id, extractor_version, turn_key)`. Tabel internal `extraction_chunk` menyimpan kunci `(workspace_id, extractor_version, chunk_hash)` dan token masukan/keluaran. Ketiganya ditulis dalam satu transaksi. Segmen spool tetap tersedia setelah diproses.
+
+Keluaran prompt pilot v0 diadaptasi ke tipe record 03, yaitu `constraint → fact` dan `convention → preference`. Bukti harus menunjuk ke tepat satu event sumber. V0 belum mengeluarkan skor keyakinan, sehingga record berstatus `active` dan trust `unverified`. Metadata lokal memakai anggota `local`, bahasa `und`, scope `workspace`, dan `ttl_class=none`. Tidak ada inferensi visibilitas pribadi dari teks sumber.

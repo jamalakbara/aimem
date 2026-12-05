@@ -67,6 +67,7 @@
 | D59 | **Verifikasi pustaka M0 (Q5, 2026-12-05).** Dokumentasi upstream mengonfirmasi `rmcp` mendukung server MCP stdio dan `pgvector` mendukung SQLx serta Rust-Postgres. `rmcp` menjadi kandidat utama M4. Klien Postgres dipilih di M5. Uji integrasi di masing-masing milestone. | 17 §1.3 |
 | D60 | **Konvensi setelah M0 (2026-12-05).** Pertahankan Q12 dan Q14. Bawa pelajaran, dokumen, dan pola evaluasi v1 sesuai 18. Gunakan Bahasa Indonesia untuk dokumen dan bahasa Inggris untuk identifier serta pesan CLI. | 18, 19 |
 | D61 | **Capture Stop lokal M1 (2026-12-05).** Publikasikan delta dan kursor dalam satu segmen JSONL atomik per sesi. Pakai lock tanpa menunggu, penanda incognito di luar spool, dan filter lokal sebelum membentuk rantai hash. Jalur pertama mendukung Claude Code di Linux/macOS. | 03 §13, 04 §1.1, 11 §3 |
+| D62 | **Ekstraksi lokal awal dari spool (2026-12-05).** CLI menjalankan satu sesi yang dipilih eksplisit memakai prompt pilot v0 dan kandidat OpenAI yang sudah dipakai di pilot. Bukti harus cocok dengan satu event dan trust tetap unverified karena v0 belum memberi skor. SQLite menyimpan turn, penggunaan token, record, dan evidence secara atomik. Keputusan model default tetap mengikuti Q1. | 03 §14, 04 §3.1 |
 
 ## 2. Diputuskan sebagai usulan (menunggu konfirmasi)
 

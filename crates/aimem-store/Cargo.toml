@@ -10,3 +10,10 @@ publish = false
 workspace = true
 
 [dependencies]
+aimem-core = { path = "../aimem-core" }
+aimem-providers = { path = "../aimem-providers", default-features = false }
+aimem-schema = { path = "../aimem-schema" }
+rusqlite.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+ulid = "1"

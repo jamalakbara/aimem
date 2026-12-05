@@ -10,3 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+aimem-schema = { path = "../aimem-schema" }
+aimem-providers = { path = "../aimem-providers", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+aimem-redact = { path = "../aimem-redact" }

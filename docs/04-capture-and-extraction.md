@@ -66,6 +66,14 @@ spool ─► ingest_item ─► potong ─► [LLM: kandidat] ─► validasi �
 
 Idempoten: turn diterima satu kali berdasarkan `turn_key` (03 §6); ekstraksi memakai kunci `(workspace_id, chunk_hash, extractor_version)`. Ekstraksi ulang setelah ekstraktor membaik dimungkinkan selama transkrip mentah masih ada (07 §5).
 
+### 3.1 Ekstraksi lokal awal
+
+Jalankan `aimem ingest-local <data-dir-absolut> <workspace-id> <session-id> prompts/extract/v0.md` pada sesi yang sudah selesai. Pilih ID workspace tujuan secara eksplisit. Perintah mengirim event tersaring dari spool sesi terpilih ke API OpenAI menggunakan `OPENAI_API_KEY` dan kandidat model pilot `gpt-4o-mini`, lalu menyimpan hasil di `<data-dir>/local.sqlite3`. Sesi bertanda incognito dilewati.
+
+Perintah memproses segmen terbit sesuai urutan. Data, bukti, dan kunci idempotensi dikomit per segmen. Kegagalan provider atau keluaran JSON rusak membatalkan transaksi untuk segmen tersebut. Perintah dapat diulang untuk melanjutkan tanpa memanggil provider lagi untuk turn yang sudah dikomit. Versi ekstraktor menyertakan model dan hash file prompt. Ekstraksi lokal awal memakai prompt pilot yang sama (D54, D62). Skema v0 diterapkan parser dan keputusan skema prompt berikutnya mengikuti §4.
+
+Smoke test API M1 memakai satu segmen sintetis dari hook `Stop`, prompt pilot v0, dan satu panggilan `gpt-4o-mini`. SQLite menyimpan satu record `unverified` dengan kutipan yang cocok dengan teks pengguna. Penggunaan tercatat 220 token masukan dan 105 token keluaran, sekitar US$0,000096 pada tarif standar model. Judge dan pengulangan API tidak dijalankan. [Tarif model](https://developers.openai.com/api/docs/models/gpt-4o-mini)
+
 ## 4. Kontrak instruksi ekstraksi
 Instruksi dan skema keluaran disimpan sebagai **file data berversi**, dimuat saat runtime, dan versinya dicatat di setiap hasil (17 §1.1).
 
