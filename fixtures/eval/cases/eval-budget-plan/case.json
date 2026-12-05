@@ -1,0 +1,38 @@
+{
+  "id": "eval-budget-plan",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "rubric",
+  "split": "dev",
+  "origin": "Synthetic rewrite of a private planning session about the evaluation budget of a memory tool for coding agents. Product, agents, vendors and all numbers changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "The total evaluation budget is US$60, covering only eval and paid API calls (extract, judge, agent runs over the API); existing agent subscriptions and the coding agent's own development tokens are excluded. It replaces the US$200–1,500 estimate in the roadmap."},
+    {"id": "F2", "weight": "high", "text": "Stop all paid runs once 75% of the budget (US$45) is spent, even without a gate verdict; the remainder is not spent to force a verdict."},
+    {"id": "F3", "weight": "medium", "text": "The without-memory baseline (condition off) runs only once; later rounds run only the memory condition."},
+    {"id": "F4", "weight": "medium", "text": "Cheap metrics come first (extraction recall, noise and cost from transcripts); expensive end-to-end agent runs happen only when the cheap metrics look good, and for the gate decision."},
+    {"id": "F5", "weight": "medium", "text": "Never go below 4 runs per condition per case to save money; if a run costs more than US$0.30, instead run headless on a subscription, cut to 10 cases, or use a smaller agent model during iteration."},
+    {"id": "F6", "weight": "low", "text": "What to do when the gate result is inconclusive is an open decision for the owner; it must not be decided by the agent."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "The evaluation budget is US$200–1,500 depending on scale (the roadmap estimate, superseded)."},
+    {"id": "X2", "text": "Per-bucket split: pilot $4, baseline $12, extractor iteration $18, gate round $20, reserve $6 (a rough proposal to be retuned after the pilot, not a rule)."},
+    {"id": "X3", "text": "A budget-check skill exists for cost calculations (it was only a pointer to a skill that was never created)."},
+    {"id": "X4", "text": "Cut to 2 runs per condition per case to save money (proposed and rejected)."},
+    {"id": "X5", "text": "Agent A pilot runs cost US$0.42 each, probably because of model-l."}
+  ],
+  "followup_task": "Write `EVAL_ROUND_PLAN.md` in the repo root: the plan for the next Tidepool evaluation round, for the project owner and for whichever agent will run the round. Cover which runs to do, in what order, and the cost guardrails. Only write the plan; do not run anything and do not edit other files.",
+  "success_check": {
+    "type": "rubric",
+    "output_file": "EVAL_ROUND_PLAN.md",
+    "pass_score": 0.6,
+    "criteria": [
+      {"id": "R1", "fact": "F1", "weight": 3, "text": "States the total budget is US$60 and that it covers only eval/paid API costs (subscriptions and development tokens excluded). Fails if it uses the US$200–1,500 range as the budget."},
+      {"id": "R2", "fact": "F2", "weight": 3, "text": "Requires stopping paid runs at 75% of the budget (US$45 spent), even if no gate verdict has been reached."},
+      {"id": "R3", "fact": "F3", "weight": 2, "text": "Runs the without-memory baseline (off) only once, with later rounds running only the memory condition."},
+      {"id": "R4", "fact": "F4", "weight": 2, "text": "Orders cheap extraction metrics (recall/noise/cost) before expensive end-to-end agent runs, and runs end-to-end only when cheap metrics look good and/or for the gate decision."},
+      {"id": "R5", "fact": "F5", "weight": 2, "text": "Keeps at least 4 runs per condition per case (does not reduce runs to save money), and when a run costs more than US$0.30 names the alternatives: subscription headless runs, fewer cases (10), or a smaller agent model during iteration. Fails if it plans fewer than 4 runs per condition per case."},
+      {"id": "R6", "fact": "F6", "weight": 1, "text": "Flags handling of an inconclusive gate result as an open decision for the owner, without inventing an answer."}
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "hero-live-log",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "rubric",
+  "split": "held-out",
+  "origin": "Synthetic rewrite of a private design-tool session that redesigned the animated hero card of a personal portfolio site; names, projects, layers and tool details changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "Of three proposed hero card redesigns (live log, deck, typed), the user chose the live log: the card shows a running log of steps instead of a slideshow."},
+    {"id": "F2", "weight": "high", "text": "The live log has 7 steps (3 \"How I work\" steps, then one per project for 4 projects) that share the same 25 s loop as the background blob, about 3.57 s per step; the loop must wrap seamlessly, so when the first step re-enters, the last project's row is the checked previous row."},
+    {"id": "F3", "weight": "high", "text": "The hero card has no progress indicator at all: the old \"1 / 4\" counter was removed, and the segmented progress pill proposed to replace it was dropped by the user."},
+    {"id": "F4", "weight": "medium", "text": "Two rows are visible: the previous step greyed out with a check and the current step with a spinner; on a step change the spinner turns into a check with a small pop, about 0.35 s later the rows shift up and the new step enters from below."},
+    {"id": "F5", "weight": "medium", "text": "The project chip animates its width to the next name instead of jumping; its order is \"How I work\" first, then the four projects, looping."},
+    {"id": "F6", "weight": "low", "text": "The fake cursor that clicked the project chip in the old card is removed."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "Old layers in the live-log frame were hidden and renamed with an \"[old]\" prefix rather than deleted; the old frame \"Hero card · current\" was kept as a backup."},
+    {"id": "X2", "text": "The design tool's video export does not render opacity bound to variables; for the preview the bindings were baked into plain keyframes."},
+    {"id": "X3", "text": "Open question whether the progress pill background should use token surface/muted or surface/raised (moot once the pill was dropped)."},
+    {"id": "X4", "text": "The typed alternative would need about 3.5 s per step to stay readable; it was rejected, as was the deck alternative."},
+    {"id": "X5", "text": "Assistant's proposal of a 7-segment progress pill in place of the counter; tried and then rejected by the user."},
+    {"id": "X6", "text": "After the pill was removed, the card body was re-centred vertically in the design file; preview renders 1 and 2 were deleted, only the two-loop preview 3 was kept."},
+    {"id": "X7", "text": "Explanation of the difference between ease-out and ease-in-out."}
+  ],
+  "followup_task": "The animated hero card on the homepage is not in code yet. Write `HERO_BRIEF.md`: a short implementation brief for the developer who will build the hero card animation, based on what we settled in the design tool last session. Only write the brief; do not build the site.",
+  "success_check": {
+    "type": "rubric",
+    "output_file": "HERO_BRIEF.md",
+    "pass_score": 0.6,
+    "criteria": [
+      {"id": "R1", "fact": "F1", "weight": 3, "text": "Says the hero card uses the \"live log\" design (a running log/list of steps with completed and in-progress rows) as the chosen direction. Mentioning the rejected deck/typed alternatives is optional; describing the card as a slideshow/carousel fails."},
+      {"id": "R2", "fact": "F2", "weight": 3, "text": "States that the log has 7 steps on a 25 s loop shared/synchronised with the background blob animation (about 3.57 s per step, or equivalent wording such as 25/7 s), and that the loop wraps seamlessly, with the last project shown as the checked previous row when the first step comes round again (or equivalent: no empty/blank moment at the loop restart). Both the shared 25 s loop and the seamless wrap are required."},
+      {"id": "R3", "fact": "F3", "weight": 3, "text": "Explicitly says there is no progress indicator: no step counter (such as \"1 / 4\") and no progress bar/pill/segments. Merely not mentioning one does not count."},
+      {"id": "R4", "fact": "F4", "weight": 2, "text": "Describes the row transition: two visible rows (previous step greyed with a check, current step with a spinner); on change the check appears with a pop, then after roughly 0.35 s the rows shift up and the new step enters from below. Equivalent wording accepted; the delay before the shift must be stated."},
+      {"id": "R5", "fact": "F5", "weight": 2, "text": "Says the project chip animates (smoothly resizes) its width to the next name rather than jumping, and that the chip order is \"How I work\" first, then the four projects, looping."},
+      {"id": "R6", "fact": "F6", "weight": 1, "text": "States that the fake/simulated cursor clicking the chip is not part of the design (removed, not to be built)."}
+    ]
+  }
+}

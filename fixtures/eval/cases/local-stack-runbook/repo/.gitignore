@@ -1,0 +1,5 @@
+.env
+compose.local.yaml
+keys/
+seed/*.sql
+__pycache__/
