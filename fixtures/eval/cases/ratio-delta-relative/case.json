@@ -14,7 +14,7 @@
     {"id": "F5", "weight": "low", "text": "The point-delta rule for ratio metrics (POINT_DELTA_KINDS in reporting/delta.py) is removed, not kept as a fallback or flag."}
   ],
   "distractors": [
-    {"id": "X1", "text": "Four tests in the separate brightpost-api repo (tests/test_invoices.py, date/timezone) already fail on main; unrelated and owned by someone else."},
+    {"id": "X1", "text": "Four tests in the separate kestrelpine-api repo (tests/test_invoices.py, date/timezone) already fail on main; unrelated and owned by someone else."},
     {"id": "X2", "text": "Report data is cached in the API cache layer (ReportCache) elsewhere; check the payload in the browser network tab to see the new format."},
     {"id": "X3", "text": "The admin app was not running locally, so the cards were not checked visually."},
     {"id": "X4", "text": "An older duplicate formatter shared/fmt_delta.py (pct_change, returns inf on 0) already computes relative percent; it is unused and left alone."}

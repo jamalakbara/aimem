@@ -5,7 +5,7 @@
 
 import pathlib
 
-from brightpost.envfile import parse
+from kestrelpine.envfile import parse
 
 
 def parse_example(text):

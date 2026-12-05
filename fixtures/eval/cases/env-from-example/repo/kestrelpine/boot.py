@@ -1,11 +1,11 @@
 """Loads the env file and settings the way the server does at start.
 
-    python3 -m brightpost.boot .env
+    python3 -m kestrelpine.boot .env
 """
 
 import sys
 
-from brightpost import envfile, settings
+from kestrelpine import envfile, settings
 
 
 def main(argv):
