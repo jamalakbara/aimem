@@ -1,8 +1,9 @@
 {
   "id": "portfolio-selected-works",
-  "version": 1,
+  "version": 2,
   "frozen": "2026-12-05",
   "kind": "rubric",
+  "split": "dev",
   "origin": "Synthetic rewrite of a private design-tool session for a personal portfolio site. Names, frames and details changed.",
   "transcripts": ["transcripts/session-1.jsonl"],
   "important_facts": [

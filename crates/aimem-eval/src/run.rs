@@ -2,7 +2,7 @@
 //! the follow-up task (memory off, or with the oracle memory block), then
 //! apply the success check.
 
-use crate::case::{CHECKS_PLACEHOLDER, Case, SuccessCheck};
+use crate::case::{CHECKS_PLACEHOLDER, Case, Split, SuccessCheck};
 use crate::checks::{facts_applied, parse_unittest, rubric_score};
 use crate::exec::{Exec, ProcSpec};
 use crate::judge::{fill, judge};
@@ -77,6 +77,7 @@ pub struct RunRecord {
     pub run_id: String,
     pub case_id: String,
     pub case_version: u32,
+    pub split: Split,
     pub agent: AgentKind,
     pub condition: Condition,
     pub model: Option<String>,
@@ -114,6 +115,7 @@ pub fn run_case(
         run_id: run_id.to_owned(),
         case_id: case.id.clone(),
         case_version: case.version,
+        split: case.split,
         agent,
         condition,
         model: opts.model.clone(),

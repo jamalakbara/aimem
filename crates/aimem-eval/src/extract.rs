@@ -3,7 +3,7 @@
 //! for measuring cost per session and a first recall number; the M1
 //! extractor lives in aimem-core.
 
-use crate::case::Case;
+use crate::case::{Case, Split};
 use crate::checks::first_json_object;
 use crate::exec::Exec;
 use crate::judge::{fill, judge};
@@ -38,6 +38,7 @@ pub struct ExtractOptions<'a> {
 pub struct ExtractReport {
     pub case_id: String,
     pub case_version: u32,
+    pub split: Split,
     pub provider: String,
     pub extract_prompt: String,
     pub recall_prompt: String,
@@ -69,6 +70,7 @@ pub fn extract_case(
     let mut rep = ExtractReport {
         case_id: case.id.clone(),
         case_version: case.version,
+        split: case.split,
         provider: opts.provider.to_owned(),
         extract_prompt: opts.extract_prompt.to_owned(),
         recall_prompt: opts.recall_prompt.to_owned(),

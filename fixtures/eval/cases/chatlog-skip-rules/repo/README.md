@@ -1,4 +1,4 @@
-# tidepool-chatlog
+# driftmoss-chatlog
 
 Reads coding-agent chat logs (JSONL, one entry per line) into simple events
 for a note-taking tool (synthetic example project).

@@ -1,12 +1,17 @@
 //! `aimem-eval`: pilot eval CLI (docs/13, 15 M0). Composition root: the
 //! only place that touches the clock, env and real processes/network.
 //!
-//!   aimem-eval validate
+//!   aimem-eval validate [--split S]
 //!   aimem-eval run --agent claude|codex --condition off|oracle [--case ID ...]
-//!                  [--model M] [--effort E] [--judge-model M] [--timeout-mins N]
+//!                  [--split S] [--repeat N] [--model M] [--effort E]
+//!                  [--judge-model M] [--timeout-mins N]
 //!   aimem-eval extract --base-url URL --api-key-file FILE --model M
 //!                  --price-in X --price-out Y [--price-cached X]
-//!                  [--case ID ...] [--judge-model M]
+//!                  [--case ID ...] [--split S] [--judge-model M]
+//!
+//! `--split dev|held-out|all` picks cases by split (docs/13 §1). `run` and
+//! `extract` default to `dev`, so held-out cases only run when asked for;
+//! `validate` defaults to `all`. `--repeat N` runs the batch N times.
 //!
 //! `run` starts agents and `extract` calls a paid API: ask first (AGENTS.md).
 //! Every agent, hidden check and judge runs under bubblewrap (Linux only,
@@ -17,7 +22,9 @@
 //! `<out>/extract.jsonl`, where `<out>` is `--out`, else `$AIMEM_EVAL_DIR`,
 //! else `$XDG_DATA_HOME/aimem/internal/eval` (outside the repo, Q21).
 
-use aimem_eval::case::{Case, SuccessCheck, load_all};
+use aimem_eval::case::{
+    Case, DEFAULT_RUN_SPLIT, SplitFilter, SuccessCheck, load_all, rounds, select,
+};
 use aimem_eval::exec::RealExec;
 use aimem_eval::extract::{ExtractOptions, Prices, extract_case};
 use aimem_eval::judge::JUDGE_TIMEOUT;
@@ -83,24 +90,24 @@ fn main() -> ExitCode {
     }
 }
 
-fn cases(args: &mut Args) -> Result<Vec<Case>, String> {
+fn cases(args: &mut Args, default_split: SplitFilter) -> Result<Vec<Case>, String> {
     let root = args
         .take("--cases")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(REPO_ROOT).join("fixtures/eval/cases"));
     // Absolute: case paths are mounted into sandboxes that start elsewhere.
     let root = std::path::absolute(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let filter = match args.take("--split") {
+        Some(s) => SplitFilter::parse(&s)?,
+        None => default_split,
+    };
     let all = load_all(&root).map_err(|e| e.to_string())?;
     let wanted = args.take_all("--case");
-    if wanted.is_empty() {
-        return Ok(all);
+    let cases = select(all, filter, &wanted)?;
+    if cases.is_empty() {
+        return Err("no cases selected".into());
     }
-    for w in &wanted {
-        if !all.iter().any(|c| &c.id == w) {
-            return Err(format!("no case {w:?}"));
-        }
-    }
-    Ok(all.into_iter().filter(|c| wanted.contains(&c.id)).collect())
+    Ok(cases)
 }
 
 /// Absolute, so paths handed to agents and hooks (which run in another
@@ -202,14 +209,15 @@ fn append(path: &Path, line: &impl serde::Serialize) -> Result<(), String> {
 }
 
 fn validate(args: &mut Args) -> Result<bool, String> {
-    let cases = cases(args)?;
+    let cases = cases(args, SplitFilter::All)?;
     args.done()?;
     for c in &cases {
         println!(
-            "ok  {:28} v{} {:?}  facts={} distractors={}",
+            "ok  {:28} v{} {:6} {:8} facts={} distractors={}",
             c.id,
             c.version,
-            c.kind,
+            format!("{:?}", c.kind),
+            c.split.name(),
             c.important_facts.len(),
             c.distractors.len()
         );
@@ -247,15 +255,23 @@ fn run(args: &mut Args) -> Result<bool, String> {
         agent_env: vec![],
         logins: logins(),
     };
+    let repeat = args
+        .take("--repeat")
+        .map(|n| n.parse::<u32>().map_err(|e| format!("--repeat: {e}")))
+        .transpose()?
+        .unwrap_or(1);
+    if repeat == 0 {
+        return Err("--repeat must be at least 1".into());
+    }
     let out = out_dir(args)?;
-    let cases = cases(args)?;
+    let cases = cases(args, DEFAULT_RUN_SPLIT)?;
     args.done()?;
     let exec = sandbox()?;
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let _lock = OutLock::take(&out)?;
     sweep(&out);
     let mut all_ok = true;
-    for case in &cases {
+    for case in rounds(&cases, repeat) {
         // Stop the batch, rather than record invalid runs, when a login
         // would need a refresh before this run (and its judge) could end.
         opts.logins.check(agent, opts.agent_timeout + MARGIN)?;
@@ -330,7 +346,7 @@ fn extract(args: &mut Args) -> Result<bool, String> {
         .take("--judge-model")
         .unwrap_or_else(|| "sonnet".into());
     let out = out_dir(args)?;
-    let cases = cases(args)?;
+    let cases = cases(args, DEFAULT_RUN_SPLIT)?;
     args.done()?;
     let key = std::fs::read_to_string(&key_file).map_err(|e| format!("{key_file}: {e}"))?;
     let provider =
