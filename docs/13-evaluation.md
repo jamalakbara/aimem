@@ -18,7 +18,7 @@ Transkrip nyata **tidak** dikomit ke repo; simpan di lokasi privat dan referensi
 **Sumber dan pelabelan (anti-bias):**
 - Kasus diambil dari sesi nyata **beberapa proyek** (termasuk riwayat v1 dan sesi pengembangan v2), bukan satu proyek; sertakan beberapa kasus non-kode karena itu bagian dari pembeda (00 §5). Sesi yang membahas desain aimem sendiri bersifat meta dan tidak boleh jadi mayoritas.
 - `important_facts` dan `distractors` **dilabel dan dibekukan sebelum kode ekstraktor ditulis**. Setelah dibekukan, label tidak diubah untuk menyesuaikan hasil; koreksi dicatat sebagai versi baru set.
-- Bagi menjadi set **dev** (boleh dipakai menyetel) dan **held-out** (tidak pernah dipakai menyetel; dibuka hanya untuk keputusan gerbang), seperti praktik evaluasi v1 (18).
+- Bagi menjadi set **dev** (boleh dipakai menyetel) dan **held-out** (tidak pernah dipakai menyetel; dibuka hanya untuk keputusan gerbang), seperti praktik evaluasi v1 (18). Pembagiannya dicatat di field `split` tiap kasus; harness menjalankan kasus held-out hanya bila diminta eksplisit (D56).
 - Versi yang dikomit adalah **sintetis**: ditulis ulang dari sesi nyata dengan fakta dan tingkat kesulitan setara, label diikat ke versi sintetis. Hash sumber asli disimpan secara privat sebagai jejak.
 
 **Lingkungan tugas lanjutan.** `success_check` berupa tes otomatis butuh repo pada keadaan tertentu, sedangkan transkrip sintetis memutus hubungan dengan repo asli. Maka:

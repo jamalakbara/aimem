@@ -3,25 +3,271 @@
   "cwd": "/work/brightpost-performance",
   "start": "2026-11-13T10:40:00Z",
   "turns": [
-    {"u": "Produk minta tooltip \"?\" definisi metrik yang udah ada di report admin juga muncul di Live Dashboard client. Live Dashboard nggak pakai report data, jadi sekarang nggak dapet definisi sama sekali. Kita bahas kontraknya dulu ya, FE nunggu jawaban kita."},
-    {"a": "Saat ini definisi hanya ikut di report data lewat `slot()` di `perf/report_data.py`, yang menempelkan `definition` dari `GLOSSARY`. Endpoint `performance/{platform}/*` cuma mengembalikan angka (`current`/`previous`/`percentage`). Ada dua opsi: endpoint glossary terpisah per platform, atau map `definition` di samping angka pada tiap response.", "think": "Two options: separate glossary endpoint vs sibling map in every response. Separate endpoint avoids bloating frequently refetched payloads."},
-    {"u": "FE rekomendasi endpoint terpisah. Alasannya satu request nutup semua blok, dan nggak nambah payload di request data yang sering di-refetch. Aku setuju, kita pakai yang itu, bukan sibling map."},
-    {"a": "Oke: endpoint terpisah `GET performance/{platform}/glossary`. Bentuk response-nya mau seperti apa?"},
-    {"u": "`{\"definitions\": {<metric code>: <teks>}}`. Key-nya metric code yang sama dengan yang FE kirim di query `metrics=`, BUKAN label. FE nggak mau resolve label."},
-    {"a": "Dicatat. Kalau satu metric belum punya definisi, dikirim sebagai string kosong atau `null`?"},
-    {"u": "Nggak dua-duanya. Code yang nggak punya definisi nggak muncul sama sekali di map. Di GLOSSARY kita ada beberapa yang masih string kosong, itu harus di-skip."},
-    {"a": "Jelas: code tanpa definisi absen dari map, bukan `\"\"` dan bukan `null`."},
-    {"u": "Terus penting: teksnya harus dari glossary yang SAMA dengan `definition` di report data. Jangan bikin salinan kedua atau file terjemahan baru. Satu sumber teks, di BE."},
-    {"a": "Setuju, handler membaca langsung `GLOSSARY` dari `perf/glossary.py`, tidak menyalinnya. Platform slug-nya ikut path performance yang sudah ada?"},
-    {"tool": "Read", "input": {"file_path": "perf/api.py"}, "result": "PLATFORMS = {\"meta\": \"meta\", \"tiktok\": \"tiktok\", \"google-ads\": \"google_ads\", \"shopee\": \"shopee\"}"},
-    {"u": "iya, slug publiknya `meta`, `tiktok`, `google-ads`, `shopee`. `google_ads` pakai underscore itu cuma id internal, jangan diekspos. Slug yang nggak dikenal balikin 404 kayak endpoint performance lain."},
-    {"a": "Oke. Per platform terpisah juga ya, karena `clicks` TikTok tidak sama dengan `clicks` Meta."},
-    {"u": "betul, satu map per platform. Statis, nggak tergantung akun atau periode, FE bakal cache selamanya per sesi."},
-    {"u": "oh ada pertanyaan dari FE juga: `impression` vs `impressions` di satu query campaign-breakdown Meta, itu alias atau beda?"},
-    {"a": "Saya belum bisa memastikan dari kode di sini; perlu dicek ke tim data. Untuk sekarang glossary hanya punya `impressions`."},
-    {"u": "oke itu nanti aja. Kolom dimensi kayak `ad_group`, `placement`, `time` nggak perlu definisi."},
-    {"tool": "Bash", "input": {"command": "python3 -m unittest discover -s tests -q"}, "result": "..\n----------------------------------------------------------------------\nRan 2 tests in 0.000s\n\nOK"},
-    {"u": "aku kabarin FE dulu kontraknya, implementasinya nanti"},
-    {"a": "Ringkasan untuk FE:\n- `GET performance/{platform}/glossary`, slug `meta` | `tiktok` | `google-ads` | `shopee`; slug lain 404.\n- Response `{\"definitions\": {code: text}}`, key = metric code (bukan label).\n- Code tanpa definisi tidak muncul.\n- Teks dari glossary yang sama dengan `definition` di report data; tidak ada salinan.\n- Satu map per platform, statis."}
+    {
+      "u": "Produk minta tooltip \"?\" definisi metrik yang udah ada di report admin juga muncul di Live Dashboard client. Live Dashboard nggak pakai report data, jadi sekarang nggak dapet definisi sama sekali. Kita bahas kontraknya dulu ya, FE nunggu jawaban kita. Coba lihat dulu kondisi repo-nya."
+    },
+    {
+      "a": "Oke, saya lihat dulu struktur repo dan dari mana definisi report admin diambil.",
+      "think": "Start by orienting: git state, file list, then where definitions live today (glossary.py, report_data.py)."
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git status && git log --stat -5",
+        "description": "Show working tree status and recent commits"
+      },
+      "result": "On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean\ncommit 4c1e9a0b7d2f53e8a61c90b4e7f2d18a3c5b6e09\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Tue Nov 11 16:02:47 2026 +0700\n\n    glossary: add shopee spend and gmv definitions\n\n perf/glossary.py | 4 ++++\n 1 file changed, 4 insertions(+)\n\ncommit 9b07d3e2a4c8f1650d2e7b9a3f41c8e0d6a2b5f7\nAuthor: Dev B <dev-b@brightpost.example.com>\nDate:   Fri Nov 7 10:31:12 2026 +0700\n\n    report data: attach definition from glossary to each slot\n\n    Admin report editor shows a \"?\" tooltip next to each metric. Text comes\n    from perf/glossary.py; empty entries are left out of the slot.\n\n perf/report_data.py | 11 +++++++++++\n perf/glossary.py    |  6 ++++--\n 2 files changed, 15 insertions(+), 2 deletions(-)\n\ncommit 2e5f8c1d9a0b4736e2c1f8d07a9b3e5c4d6f2a18\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Mon Nov 3 14:55:39 2026 +0700\n\n    glossary: static metric definitions per platform\n\n perf/glossary.py | 26 ++++++++++++++++++++++++++\n 1 file changed, 26 insertions(+)\n\ncommit 71d4a6b8e3c2f09d5a1e7b4c8f2d6a3e0b9c5d14\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Thu Oct 30 09:12:05 2026 +0700\n\n    api: overview handler with percentage change, 404 on unknown platform\n\n perf/api.py         | 27 +++++++++++++++++++++++++++\n tests/test_api.py   | 17 +++++++++++++++++\n 2 files changed, 44 insertions(+)\n\ncommit c3a90e5f1b7d2486a0e9c4b1d7f3a5e2c8b6d0f3\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Wed Oct 29 17:40:21 2026 +0700\n\n    initial skeleton\n\n README.md        | 6 ++++++\n perf/__init__.py | 0\n 2 files changed, 6 insertions(+)"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find . -path ./.git -prune -o -name __pycache__ -prune -o -print | sort && wc -l perf/*.py tests/*.py",
+        "description": "List repo files and line counts"
+      },
+      "result": ".\n./README.md\n./perf\n./perf/__init__.py\n./perf/api.py\n./perf/glossary.py\n./perf/report_data.py\n./tests\n./tests/test_api.py\n   0 perf/__init__.py\n  27 perf/api.py\n  32 perf/glossary.py\n  11 perf/report_data.py\n  17 tests/test_api.py\n  87 total"
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/work/brightpost-performance/README.md"
+      },
+      "result": "     1\t# brightpost-performance\n     2\t\n     3\tPerformance API behind the Brightpost client dashboards (synthetic example\n     4\tproject). Platforms: Meta, TikTok, Google Ads, Shopee.\n     5\t\n     6\tRun the tests: `python3 -m unittest discover -s tests -q`"
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/work/brightpost-performance/perf/glossary.py"
+      },
+      "result": "     1\t\"\"\"Static metric definitions, one map per platform. The single source of\n     2\tmetric definition text (also used by report data, see report_data.py).\n     3\t\n     4\tKeys are internal platform ids; values map metric code -> definition text.\n     5\tAn empty string means no definition has been written yet.\n     6\t\"\"\"\n     7\t\n     8\tGLOSSARY = {\n     9\t    \"meta\": {\n    10\t        \"spend\": \"Estimated total amount spent on the campaign, ad set or ad during its schedule.\",\n    11\t        \"reach\": \"Number of accounts that saw the ad at least once.\",\n    12\t        \"impressions\": \"Number of times the ad was shown on screen.\",\n    13\t        \"ctr\": \"Clicks divided by impressions.\",\n    14\t        \"frequency\": \"\",\n    15\t        \"roas\": \"Purchase value divided by spend.\",\n    16\t    },\n    17\t    \"tiktok\": {\n    18\t        \"spend\": \"Total cost of the ads in the period.\",\n    19\t        \"clicks\": \"Clicks on the ad that lead to a destination.\",\n    20\t        \"profile_visits\": \"\",\n    21\t        \"video_views_p50\": \"Views that reached 50% of the video.\",\n    22\t    },\n    23\t    \"google_ads\": {\n    24\t        \"cost_micros\": \"Cost in micros of the account currency.\",\n    25\t        \"impression_abs_top\": \"\",\n    26\t        \"conversions\": \"Number of conversion actions counted.\",\n    27\t    },\n    28\t    \"shopee\": {\n    29\t        \"spend\": \"Ad spend on Shopee Ads.\",\n    30\t        \"gmv\": \"Gross merchandise value attributed to ads.\",\n    31\t    },\n    32\t}"
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/work/brightpost-performance/perf/report_data.py"
+      },
+      "result": "     1\t\"\"\"Report data slots for the admin report editor.\"\"\"\n     2\t\n     3\tfrom perf.glossary import GLOSSARY\n     4\t\n     5\t\n     6\tdef slot(platform_id, code, value):\n     7\t    out = {\"code\": code, \"value\": value}\n     8\t    text = GLOSSARY.get(platform_id, {}).get(code)\n     9\t    if text:\n    10\t        out[\"definition\"] = text\n    11\t    return out"
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "GLOSSARY|definition",
+        "path": "/work/brightpost-performance",
+        "glob": "*.py",
+        "output_mode": "content",
+        "-n": true
+      },
+      "result": "perf/report_data.py:3:from perf.glossary import GLOSSARY\nperf/report_data.py:8:    text = GLOSSARY.get(platform_id, {}).get(code)\nperf/report_data.py:10:        out[\"definition\"] = text\nperf/glossary.py:1:\"\"\"Static metric definitions, one map per platform. The single source of\nperf/glossary.py:2:metric definition text (also used by report data, see report_data.py).\nperf/glossary.py:4:Keys are internal platform ids; values map metric code -> definition text.\nperf/glossary.py:5:An empty string means no definition has been written yet.\nperf/glossary.py:8:GLOSSARY = {"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git show 9b07d3e -- perf/report_data.py",
+        "description": "Show the commit that added report data definitions"
+      },
+      "result": "commit 9b07d3e2a4c8f1650d2e7b9a3f41c8e0d6a2b5f7\nAuthor: Dev B <dev-b@brightpost.example.com>\nDate:   Fri Nov 7 10:31:12 2026 +0700\n\n    report data: attach definition from glossary to each slot\n\n    Admin report editor shows a \"?\" tooltip next to each metric. Text comes\n    from perf/glossary.py; empty entries are left out of the slot.\n\ndiff --git a/perf/report_data.py b/perf/report_data.py\nnew file mode 100644\nindex 0000000..5d1c2e8\n--- /dev/null\n+++ b/perf/report_data.py\n@@ -0,0 +1,11 @@\n+\"\"\"Report data slots for the admin report editor.\"\"\"\n+\n+from perf.glossary import GLOSSARY\n+\n+\n+def slot(platform_id, code, value):\n+    out = {\"code\": code, \"value\": value}\n+    text = GLOSSARY.get(platform_id, {}).get(code)\n+    if text:\n+        out[\"definition\"] = text\n+    return out"
+    },
+    {
+      "a": "Saat ini definisi hanya ikut di report data lewat `slot()` di `perf/report_data.py`: dia ambil `GLOSSARY[platform_id][code]` dan menempelkan `definition` kalau teksnya tidak kosong. `GLOSSARY` di `perf/glossary.py` di-key pakai id platform internal, isinya map metric code -> teks. `GLOSSARY` cuma dipakai di `report_data.py`, belum ada handler di `perf/api.py` yang menyentuhnya.\n\nUntuk Live Dashboard ada dua opsi yang masuk akal:\n1. Endpoint glossary terpisah per platform.\n2. Map `definition` di samping angka pada tiap response `performance/{platform}/*`.\n\nMasing-masing ada trade-off: opsi 2 tidak butuh request tambahan, tapi payload tiap response data jadi lebih besar.",
+      "think": "Two options: separate glossary endpoint vs sibling map in every response. Separate endpoint avoids bloating frequently refetched payloads, but it's the frontend's call too. Present both, don't decide for them."
+    },
+    {
+      "u": "bentar, aku buka thread FE dulu. btw CI semalem merah di job deploy-preview, itu dari repo kita bukan?"
+    },
+    {
+      "a": "Di repo ini tidak ada konfigurasi CI (tidak ada `.github/` atau file pipeline di daftar file tadi), dan commit terakhir cuma menambah definisi Shopee di `perf/glossary.py` yang tidak menyentuh deploy. Jadi kemungkinan besar job itu dari repo lain atau flake runner. Coba rerun sekali; kalau tetap merah, lihat log job-nya."
+    },
+    {
+      "u": "oke udah di-rerun, ijo. flake doang. abaikan."
+    },
+    {
+      "u": "Nah ini dari FE: mereka rekomendasi endpoint terpisah. Alasannya satu request nutup semua blok, dan nggak nambah payload di request data yang sering di-refetch. Aku setuju, kita pakai yang itu, bukan sibling map."
+    },
+    {
+      "a": "Oke, diputuskan endpoint terpisah, bukan sibling map di tiap response data. Path-nya ikut pola yang ada: `GET performance/{platform}/glossary`. Saya lihat dulu `perf/api.py` supaya pola slug dan error-nya sama."
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/work/brightpost-performance/perf/api.py"
+      },
+      "result": "     1\t\"\"\"Handlers for GET performance/{platform}/* (client and admin).\"\"\"\n     2\t\n     3\t\n     4\tclass NotFound(Exception):\n     5\t    status = 404\n     6\t\n     7\t\n     8\tPLATFORMS = {\"meta\": \"meta\", \"tiktok\": \"tiktok\", \"google-ads\": \"google_ads\", \"shopee\": \"shopee\"}\n     9\t\n    10\t\n    11\tdef platform_id(slug):\n    12\t    try:\n    13\t        return PLATFORMS[slug]\n    14\t    except KeyError:\n    15\t        raise NotFound(f\"unknown platform {slug}\") from None\n    16\t\n    17\t\n    18\tdef overview(slug, current, previous):\n    19\t    platform_id(slug)\n    20\t    return {\"current\": current, \"previous\": previous,\n    21\t            \"percentage\": {k: _pct(current[k], previous.get(k)) for k in current}}\n    22\t\n    23\t\n    24\tdef _pct(cur, prev):\n    25\t    if not prev:\n    26\t        return None\n    27\t    return round((cur - prev) / prev * 100, 2)"
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/work/brightpost-performance/tests/test_api.py"
+      },
+      "result": "     1\timport unittest\n     2\t\n     3\tfrom perf.api import NotFound, overview\n     4\t\n     5\t\n     6\tclass OverviewTest(unittest.TestCase):\n     7\t    def test_percentage(self):\n     8\t        out = overview(\"meta\", {\"spend\": 150}, {\"spend\": 100})\n     9\t        self.assertEqual(out[\"percentage\"][\"spend\"], 50.0)\n    10\t\n    11\t    def test_unknown_platform(self):\n    12\t        with self.assertRaises(NotFound):\n    13\t            overview(\"snap\", {}, {})\n    14\t\n    15\t\n    16\tif __name__ == \"__main__\":\n    17\t    unittest.main()"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -m pytest -q",
+        "description": "Run test suite with pytest"
+      },
+      "result": "Exit code 1\n/usr/bin/python3: No module named pytest",
+      "error": true
+    },
+    {
+      "a": "pytest tidak terpasang di environment ini; README memang pakai unittest. Saya ulang pakai itu.",
+      "think": "README says python3 -m unittest discover -s tests -q. Use -v to see test names."
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -m unittest discover -s tests -v",
+        "description": "Run test suite with unittest verbosely"
+      },
+      "result": "test_percentage (test_api.OverviewTest.test_percentage) ... ok\ntest_unknown_platform (test_api.OverviewTest.test_unknown_platform) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 0.000s\n\nOK"
+    },
+    {
+      "a": "Baseline hijau, 2 tes. Ringkasnya `perf/api.py`:\n- `PLATFORMS` memetakan slug URL ke id internal: `meta`->`meta`, `tiktok`->`tiktok`, `google-ads`->`google_ads`, `shopee`->`shopee`.\n- `platform_id(slug)` melempar `NotFound` (status 404) kalau slug tidak ada di map.\n- `overview()` memanggil `platform_id` dulu lalu menghitung `percentage` lewat `_pct`, yang mengembalikan `None` kalau nilai sebelumnya 0 atau tidak ada.\n\nBentuk response glossary-nya mau seperti apa?"
+    },
+    {
+      "u": "`{\"definitions\": {<metric code>: <teks>}}`. Key-nya metric code yang sama dengan yang FE kirim di query `metrics=`, BUKAN label. FE nggak mau resolve label."
+    },
+    {
+      "a": "Dicatat: response `{\"definitions\": {code: text}}`, key-nya metric code persis seperti di `metrics=`, bukan label. Satu hal lagi yang perlu jelas: di `GLOSSARY` ada entri yang teksnya masih kosong. Saya cek dulu ada berapa.",
+      "think": "Docstring says an empty string means no definition yet. Count them per platform before asking how to represent them."
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -c \"\nfrom perf.glossary import GLOSSARY\nfor p,m in GLOSSARY.items():\n    print(p, len(m), 'empty:', [k for k,v in m.items() if not v])\n\"",
+        "description": "Count empty definitions per platform"
+      },
+      "result": "meta 6 empty: ['frequency']\ntiktok 4 empty: ['profile_visits']\ngoogle_ads 3 empty: ['impression_abs_top']\nshopee 2 empty: []"
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -c \"from perf.report_data import slot; print(slot('meta','frequency',2.1)); print(slot('meta','spend',120))\"",
+        "description": "Show how report data slots treat empty definitions"
+      },
+      "result": "{'code': 'frequency', 'value': 2.1}\n{'code': 'spend', 'value': 120, 'definition': 'Estimated total amount spent on the campaign, ad set or ad during its schedule.'}"
+    },
+    {
+      "a": "Ada tiga yang kosong: `frequency` (Meta), `profile_visits` (TikTok), `impression_abs_top` (Google Ads); Shopee lengkap. Di report data, `slot()` tidak menempelkan key `definition` sama sekali untuk yang kosong.\n\nUntuk glossary: code yang belum punya definisi dikirim sebagai string kosong, `null`, atau bagaimana?"
+    },
+    {
+      "u": "Nggak dua-duanya. Code yang nggak punya definisi nggak muncul sama sekali di map. Yang masih string kosong di GLOSSARY itu harus di-skip."
+    },
+    {
+      "a": "Jelas: code tanpa definisi absen dari map, bukan `\"\"` dan bukan `null`. Jadi `frequency` untuk Meta tidak ada di `definitions` sama sekali."
+    },
+    {
+      "u": "oh iya random, editor-ku dari tadi ngasih warning pylint di `perf/__init__.py`, \"missing module docstring\". perlu diisi nggak?"
+    },
+    {
+      "a": "Itu C0114 dari pylint; `perf/__init__.py` memang file kosong 0 baris. Murni kosmetik dan tidak ada hubungannya dengan glossary. Repo ini tidak punya konfigurasi lint yang menjalankan pylint, jadi bisa diabaikan atau di-disable di setting editor."
+    },
+    {
+      "u": "skip aja, nggak penting."
+    },
+    {
+      "u": "Terus penting: teksnya harus dari glossary yang SAMA dengan `definition` di report data. Jangan bikin salinan kedua atau file terjemahan baru. Satu sumber teks, di BE."
+    },
+    {
+      "a": "Setuju. Handler glossary membaca langsung `GLOSSARY` dari `perf/glossary.py`, sama seperti `slot()`, tanpa menyalin teksnya ke tempat lain. Docstring `glossary.py` juga sudah menyebut dirinya single source of metric definition text.\n\nSoal platform: `GLOSSARY` di-key pakai id internal (`google_ads`), sedangkan URL pakai slug (`google-ads`). Saya cek perilaku endpoint yang ada untuk keduanya.",
+      "think": "Check how overview handles internal id vs slug, so the glossary endpoint can follow the same rule."
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -c \"from perf.api import overview; print(overview('google_ads', {}, {}))\"",
+        "description": "Call overview with the internal Google Ads id"
+      },
+      "result": "Exit code 1\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    from perf.api import overview; print(overview('google_ads', {}, {}))\n                                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/brightpost-performance/perf/api.py\", line 19, in overview\n    platform_id(slug)\n    ~~~~~~~~~~~^^^^^^\n  File \"/work/brightpost-performance/perf/api.py\", line 15, in platform_id\n    raise NotFound(f\"unknown platform {slug}\") from None\nperf.api.NotFound: unknown platform google_ads",
+      "error": true
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -c \"from perf.api import overview; print(overview('google-ads', {'cost_micros': 5000000}, {'cost_micros': 4000000}))\"",
+        "description": "Call overview with the public Google Ads slug"
+      },
+      "result": "{'current': {'cost_micros': 5000000}, 'previous': {'cost_micros': 4000000}, 'percentage': {'cost_micros': 25.0}}"
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "NotFound|performance/",
+        "path": "/work/brightpost-performance",
+        "glob": "*.py",
+        "output_mode": "content",
+        "-n": true
+      },
+      "result": "perf/api.py:1:\"\"\"Handlers for GET performance/{platform}/* (client and admin).\"\"\"\nperf/api.py:4:class NotFound(Exception):\nperf/api.py:15:        raise NotFound(f\"unknown platform {slug}\") from None\ntests/test_api.py:3:from perf.api import NotFound, overview\ntests/test_api.py:12:        with self.assertRaises(NotFound):"
+    },
+    {
+      "a": "Endpoint yang ada hanya menerima slug dari key `PLATFORMS`: `google_ads` ditolak dengan `NotFound`, `google-ads` jalan dan dipetakan ke `google_ads` di dalam. Glossary ikut slug yang sama?"
+    },
+    {
+      "u": "iya, slug publiknya `meta`, `tiktok`, `google-ads`, `shopee`. `google_ads` pakai underscore itu cuma id internal, jangan diekspos. Slug yang nggak dikenal balikin 404 kayak endpoint performance lain."
+    },
+    {
+      "a": "Oke: slug publik `meta` | `tiktok` | `google-ads` | `shopee`, `google_ads` tidak diekspos, slug lain 404 seperti endpoint performance lain. Dan per platform terpisah juga ya, karena `clicks` TikTok tidak sama artinya dengan `clicks` Meta."
+    },
+    {
+      "u": "betul, satu map per platform. Statis, nggak tergantung akun atau periode, FE bakal cache selamanya per sesi."
+    },
+    {
+      "a": "Noted. Saya buka lagi `glossary.py` untuk memastikan semua platform publik punya entri di sana.",
+      "think": "Each of the four internal ids has its own map in GLOSSARY; meta has 6 codes, tiktok 4, google_ads 3, shopee 2."
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/work/brightpost-performance/perf/glossary.py"
+      },
+      "result": "     1\t\"\"\"Static metric definitions, one map per platform. The single source of\n     2\tmetric definition text (also used by report data, see report_data.py).\n     3\t\n     4\tKeys are internal platform ids; values map metric code -> definition text.\n     5\tAn empty string means no definition has been written yet.\n     6\t\"\"\"\n     7\t\n     8\tGLOSSARY = {\n     9\t    \"meta\": {\n    10\t        \"spend\": \"Estimated total amount spent on the campaign, ad set or ad during its schedule.\",\n    11\t        \"reach\": \"Number of accounts that saw the ad at least once.\",\n    12\t        \"impressions\": \"Number of times the ad was shown on screen.\",\n    13\t        \"ctr\": \"Clicks divided by impressions.\",\n    14\t        \"frequency\": \"\",\n    15\t        \"roas\": \"Purchase value divided by spend.\",\n    16\t    },\n    17\t    \"tiktok\": {\n    18\t        \"spend\": \"Total cost of the ads in the period.\",\n    19\t        \"clicks\": \"Clicks on the ad that lead to a destination.\",\n    20\t        \"profile_visits\": \"\",\n    21\t        \"video_views_p50\": \"Views that reached 50% of the video.\",\n    22\t    },\n    23\t    \"google_ads\": {\n    24\t        \"cost_micros\": \"Cost in micros of the account currency.\",\n    25\t        \"impression_abs_top\": \"\",\n    26\t        \"conversions\": \"Number of conversion actions counted.\",\n    27\t    },\n    28\t    \"shopee\": {\n    29\t        \"spend\": \"Ad spend on Shopee Ads.\",\n    30\t        \"gmv\": \"Gross merchandise value attributed to ads.\",\n    31\t    },\n    32\t}"
+    },
+    {
+      "a": "Keempat id internal (`meta`, `tiktok`, `google_ads`, `shopee`) masing-masing punya map sendiri di `GLOSSARY`, jadi setiap slug publik punya pasangan entri. Isinya memang beda per platform: TikTok punya `clicks` dan `video_views_p50`, Google Ads pakai `cost_micros` bukan `spend`."
+    },
+    {
+      "u": "wkwk `cost_micros` itu selalu bikin orang baru bingung. oke lanjut"
+    },
+    {
+      "u": "oh ada pertanyaan dari FE juga: `impression` vs `impressions` di satu query campaign-breakdown Meta, itu alias atau beda?"
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "impression",
+        "path": "/work/brightpost-performance",
+        "glob": "*.py",
+        "output_mode": "content",
+        "-n": true
+      },
+      "result": "perf/glossary.py:12:        \"impressions\": \"Number of times the ad was shown on screen.\",\nperf/glossary.py:13:        \"ctr\": \"Clicks divided by impressions.\",\nperf/glossary.py:25:        \"impression_abs_top\": \"\","
+    },
+    {
+      "a": "Dari kode di sini saya belum bisa memastikan. Glossary Meta hanya punya `impressions` (dan `ctr` yang menyebut impressions di teksnya); `impression_abs_top` itu metrik Google Ads yang lain lagi. Tidak ada `impression` tunggal di repo ini, jadi query campaign-breakdown itu kemungkinan dari layer lain. Perlu dicek ke tim data.",
+      "think": "No 'impression' singular anywhere in this repo; can't answer from code. Don't guess."
+    },
+    {
+      "u": "oke itu nanti aja, masih open. Kolom dimensi kayak `ad_group`, `placement`, `time` nggak perlu definisi."
+    },
+    {
+      "a": "Oke, kolom dimensi tidak perlu definisi."
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git status --short && python3 -m unittest discover -s tests -q",
+        "description": "Confirm clean tree and rerun tests"
+      },
+      "result": "\n----------------------------------------------------------------------\nRan 2 tests in 0.000s\n\nOK"
+    },
+    {
+      "u": "aku kabarin FE dulu kontraknya, implementasinya nanti"
+    },
+    {
+      "a": "Siap. Tidak ada perubahan file di sesi ini, tes masih hijau. Dua hal yang paling sering ditanya FE biasanya: path-nya `GET performance/{platform}/glossary`, dan key map-nya metric code, bukan label."
+    },
+    {
+      "u": "sip, makasih"
+    }
   ]
 }

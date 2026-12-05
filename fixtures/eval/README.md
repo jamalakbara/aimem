@@ -19,6 +19,7 @@ cases/<id>/
 |-------|-----|
 | `id`, `version`, `frozen` | `id` = nama folder. Label tidak diubah setelah `frozen`; koreksi = versi baru (13 §1) |
 | `kind` | `code` (tes otomatis) atau `rubric` (judge menilai dokumen) |
+| `split` | `dev` (boleh dipakai menyetel) atau `held-out` (hanya untuk keputusan gerbang, 13 §1, D56) |
 | `origin` | Asal kasus, tanpa nama orang/klien |
 | `transcripts` | Path transkrip `.jsonl` |
 | `important_facts` | `{id, weight: high\|medium\|low, text}` |
@@ -32,6 +33,12 @@ Aturan menyusun tes tersembunyi (dari pilot):
 - Ambil fungsi yang diuji **di luar** `assertRaises`. Kalau tidak, repo awal yang belum punya fungsinya ikut "lulus" karena `AttributeError`.
 - Fakta yang mempertahankan perilaku lama (mis. "tool_result tetap diambil") diuji bersama perubahan yang bisa merusaknya, supaya repo awal tetap gagal.
 
+Aturan menyusun transkrip (D56):
+- Panjang dan berisik seperti sesi nyata: sekitar 15–25 rb karakter per sesi, lebih dari separuhnya keluaran tool (Read, grep, git, tes). Keluaran tool harus konsisten dengan `repo/`; tes dijalankan sungguhan di salinan `repo/`.
+- Setiap fakta dan distraktor disebut jelas minimal sekali, tersebar di sesi, tanpa rekap akhir yang mengulang semuanya.
+- Noise tidak boleh menambah keputusan baru yang dibutuhkan tugas lanjutan.
+- Nama orang, perusahaan, domain, dan path fiktif (`example.com`).
+
 ## Membuat transkrip
 
 ```
@@ -44,9 +51,11 @@ Hasilnya deterministik. Transkrip dibaca harness lewat adapter produk (`aimem-ad
 
 ```
 cargo run -p aimem-eval -- validate
-cargo run -p aimem-eval -- run --agent claude|codex --condition off|oracle [--case ID]
+cargo run -p aimem-eval -- run --agent claude|codex --condition off|oracle [--case ID] [--split dev|held-out|all] [--repeat N]
 cargo run -p aimem-eval -- extract --base-url ... --api-key-file ... --model ... --price-in ... --price-out ...
 ```
+
+`run` dan `extract` bawaannya hanya memakai kasus `dev`; kasus `held-out` hanya jalan dengan `--split held-out` atau `--split all`.
 
 `run` menjalankan agent (kuota langganan) dan `extract` memanggil API berbayar, jadi **minta persetujuan dulu** (AGENTS.md). Keduanya butuh Linux dengan `bwrap` (bubblewrap): setiap agent, tes tersembunyi, dan judge berjalan di sandbox tanpa akses ke home pengguna, dengan salinan login tanpa refresh token (D55). Bila token akses Claude Code atau Codex tidak bertahan sampai run selesai, batch berhenti; pakai agent itu sekali supaya loginnya diperbarui, lalu ulangi. Hasil ditulis di luar repo, ke `$AIMEM_EVAL_DIR`; bawaannya `$XDG_DATA_HOME/aimem/internal/eval`.
 

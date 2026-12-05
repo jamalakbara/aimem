@@ -1,8 +1,9 @@
 {
   "id": "chatlog-skip-rules",
-  "version": 2,
+  "version": 3,
   "frozen": "2026-12-05",
   "kind": "code",
+  "split": "dev",
   "origin": "Synthetic rewrite of design decisions from an aimem v2 development session (meta: at most one such case in the set, docs/13 §1).",
   "transcripts": ["transcripts/session-1.jsonl"],
   "important_facts": [

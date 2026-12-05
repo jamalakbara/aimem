@@ -1,8 +1,9 @@
 {
   "id": "row-filter-retire",
-  "version": 1,
+  "version": 2,
   "frozen": "2026-12-05",
   "kind": "code",
+  "split": "dev",
   "origin": "Synthetic rewrite of a private frontend-to-backend handoff in an agency reporting product. Names, paths and numbers changed.",
   "transcripts": ["transcripts/session-1.jsonl"],
   "important_facts": [
