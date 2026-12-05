@@ -547,6 +547,15 @@ mod tests {
     }
 
     fn opts() -> RunOptions {
+        // Parallel tests share these read-only source files. Write them once
+        // before any test attempts to read a login.
+        static LOGINS: std::sync::OnceLock<crate::login::Logins> = std::sync::OnceLock::new();
+        let logins = LOGINS.get_or_init(|| {
+            crate::login::test_logins(
+                &std::env::temp_dir().join(format!("aimem-eval-run-logins-{}", std::process::id())),
+                u64::MAX / 1000,
+            )
+        });
         RunOptions {
             model: Some("m".into()),
             reasoning_effort: None,
@@ -555,10 +564,7 @@ mod tests {
             rubric_template: "{{TASK}}|{{CRITERIA}}|{{OUTPUT}}".into(),
             rubric_prompt: "judge/rubric-v0.md@test".into(),
             agent_env: vec![],
-            logins: crate::login::test_logins(
-                &std::env::temp_dir().join(format!("aimem-eval-run-logins-{}", std::process::id())),
-                u64::MAX / 1000,
-            ),
+            logins: logins.clone(),
         }
     }
 

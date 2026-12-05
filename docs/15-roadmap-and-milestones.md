@@ -18,12 +18,13 @@
 | M8 | Web UI | Inbox review, kelola/koreksi, ekspor, pengaturan, kesehatan memory | — |
 
 ## M0 — Fondasi dan evaluasi
+**Status: selesai.** G0 tercatat di 13 §9. Rekrutmen GU ditunda (D57). Pada penutupan M0, pemeriksaan fmt, clippy, dependensi, dan tes workspace Linux (termasuk bubblewrap) lulus. Dalam 50 pengukuran release dengan satu kueri FTS5 pada 1.000 record, start hook memiliki median 3,02 ms dan p95 4,02 ms (anggaran median < 20 ms).
 - Dokumen ini disetujui; keputusan di 16 diperbarui.
 - Kerangka repo sesuai 17 (kosong tapi bisa build dan tes).
 - Parser transkrip Claude Code (adapter minimal, tes dengan fixture sintetis).
-- Replay set awal (15–20 kasus berlabel) dan harness untuk menjalankan memory-on/off. **Mulai dengan pilot 3–4 kasus** (satu kasus = transkrip + label + repo kecil/rubrik, 13 §1) untuk mengukur biaya penyusunan sebelum menskalakan.
+- Replay set awal (14 kasus berlabel, D56) dan harness untuk menjalankan memory-on/off. **Mulai dengan pilot 3–4 kasus** (satu kasus = transkrip + label + repo kecil/rubrik, 13 §1) untuk mengukur biaya penyusunan sebelum menskalakan.
 - Pengukuran empiris Q16 (hook, `SessionStart`, `SessionEnd` Codex, FTS5 pada `rusqlite` bundled, start dan ukuran biner hook).
-- **Rekrutmen calon GU dimulai sekarang**, paralel dengan M0 (lihat GU).
+- Rekrutmen calon GU ditunda (D57).
 - **Selesai bila:** harness berjalan, baseline tanpa memory tercatat (G0).
 
 ## M1 — Loop inti
@@ -45,7 +46,7 @@ Gerbang kualitas saja membuat G1 bisa terus "hampir". M0 + M1 mencakup banyak ha
 | Minggu | Irisan | Hasil terukur |
 |--------|--------|---------------|
 | 1 | Dokumen disetujui, **`AGENTS.md`/`CLAUDE.md` minimal (D48, sebelum irisan kode pertama)**, **Cargo workspace + CI (fmt, clippy, test)**, parser Claude + fixture sintetis, pengukuran Q16, pilot 3–4 kasus | Start biner hook terukur; 3–4 kasus berlabel dibekukan |
-| 2 | Replay set 12–15 kasus dibekukan (dev + held-out), harness on/off, baseline tanpa memory; **tenggat ≥ 5 calon GU berkomitmen** (D38) | **G0**: baseline tercatat |
+| 2 | Replay set 12–15 kasus dibekukan (dev + held-out), harness on/off, baseline tanpa memory | **G0**: baseline tercatat |
 | 3 | Hook + spool + pindai secret + incognito + penyaringan 3 level; ekstraksi satu provider → SQLite | Pipeline berjalan ujung ke ujung pada 1 kasus |
 | 4 | Briefing `SessionStart` + FTS per-prompt; putaran eval pertama | Angka pertama recall, noise, biaya per sesi |
 | 5 | Eksperimen 13 §4.2 (ablation, 3 ekstraktor, aturan asal bukti), kalibrasi judge | Level penyaringan dan ekstraktor terpilih (dev set) |
@@ -104,10 +105,10 @@ Biaya terbesar (layanan hosted, RLS, auth) baru dikeluarkan setelah nilai terbuk
 - **Siapa/berapa lama:** 3–5 developer luar, build **lokal** (satu device, Claude dan Codex), ≥ 2 minggu.
 - **Kriteria calon:** memakai agent di **proyek nyata**; **minimal 2 dari 5 memakai kedua agent** (Claude Code dan Codex) agar pembeda lintas agent benar-benar teruji; proyeknya boleh mengirim transkrip ke penyedia LLM (kebijakan perusahaan/klien bisa melarang, jadi saring di awal).
 - **Calon boleh non-developer** (mis. UI/UX designer, peneliti, penulis) **asalkan memakai Claude Code atau Codex secara rutin**; capture hanya bekerja untuk agent yang punya hook, bukan untuk chat web atau alat desain. Calon non-developer menguji workspace `non-code`/`mixed` (08 §3), yang belum teruji di tempat lain, jadi dianjurkan **melengkapi** calon developer, bukan menggantikannya. Karena hambatan pemasangan CLI lebih besar bagi non-developer, sediakan **pendampingan pemasangan** dan catat hambatannya sebagai temuan, bukan sebagai kegagalan peserta (D40).
-- **Rekrutmen mulai sekarang, paralel dengan M0**, karena ini yang paling lambat dan bergantung pada orang yang dikenal pemilik produk. Calon belum ditetapkan (16 Q19); minta komitmen awal, bukan akses ke produk.
+- **Jadwal saat ini (D57):** rekrutmen ditunda dari M0 dan dapat dilanjutkan selama M1–M4. Uji pengguna dapat dimulai setelah prasyarat teknis di bawah terpenuhi. Jadwalkan paling sedikit dua minggu pemakaian sebelum M5.
 - **Bentuk GU (D39):** *penuh* (3–5 orang) atau *ringan* (1–2 orang luar). GU ringan sah sebagai batas minimum, tetapi **bobot buktinya lebih lemah**: satu orang tidak mewakili pola pemakaian umum, dan pembeda lintas agent hanya teruji bila orang itu memakai kedua agent. Hasilnya dilaporkan sebagai **"bukti awal"**, bukan "terbukti". Pemakaian oleh pembuat sendiri **bukan GU** (itu dogfood, sudah termasuk di G1).
-- **Tenggat (D38): akhir minggu 2**, sebelum G0, untuk **≥ 5 calon yang berkomitmen**, ≥ 2 di antaranya memakai kedua agent. "Berkomitmen" = konfirmasi tertulis bahwa mereka akan memakai build ≥ 2 minggu di proyek nyata dan proyeknya boleh mengirim transkrip ke penyedia LLM.
-- **Bila tenggat terlewat:** GU **dijadwalkan ulang dan M5 ikut mundur**; GU tidak dipangkas diam-diam. Bila yang berkomitmen **< 3**, pemilik produk memutuskan saat itu dan mencatatnya di 16: (a) **perluas rekrutmen** (M5 mundur), (b) **jalan terus tanpa GU**, atau (c) **GU ringan** dengan 1–2 calon yang sudah ada (D39). Opsi (b) menghapus perlindungan utama terhadap membangun layanan hosted yang tidak dipakai (D23), jadi harus dicatat sebagai **penerimaan risiko eksplisit**, dan G3 menjadi validasi eksternal pertama setelah biaya hosted dikeluarkan. Dengan 3–4 calon, GU tetap jalan dengan catatan bahwa bobot buktinya lebih lemah.
+- **Target rekrutmen:** **≥ 5 calon yang berkomitmen**, ≥ 2 di antaranya memakai kedua agent. "Berkomitmen" = konfirmasi tertulis bahwa mereka akan memakai build ≥ 2 minggu di proyek nyata dan proyeknya boleh mengirim transkrip ke penyedia LLM.
+- **Saat meninjau kesiapan GU:** bila yang berkomitmen **< 3**, pemilik produk memilih dan mencatatnya di 16: (a) **perluas rekrutmen** (M5 mundur), (b) **jalan terus tanpa GU**, atau (c) **GU ringan** dengan 1–2 calon yang sudah ada (D39). Opsi (b) menghapus perlindungan utama terhadap membangun layanan hosted yang tidak dipakai (D23), jadi harus dicatat sebagai **penerimaan risiko eksplisit**, dan G3 menjadi validasi eksternal pertama setelah biaya hosted dikeluarkan. Dengan 3–4 calon, GU tetap jalan dengan catatan bahwa bobot buktinya lebih lemah.
 - **Prasyarat teknis:** M2 selesai (fail-open, pindai secret, incognito, hapus/ekspor, `doctor`) dan G2 lulus atau dikecualikan eksplisit; jangan memberikan build yang belum aman ke orang lain. Biner harus dapat dipasang tanpa runtime tambahan di OS calon (Q20).
 - **Data mereka:** transkrip nyata pengguna luar dikirim ke penyedia LLM ekstraksi. Pakai **kunci API milik mereka sendiri** dan simpan lokal; tidak ada data ke kita; **bukan ByteDance** (D15); persetujuan eksplisit dan pengungkapan penyedia yang dipakai.
 - **Kriteria:** angka tertulis di **13 §4.3**, ditetapkan sebelum calon pertama mulai dan tidak diubah sesudahnya. Umpan balik lewat wawancara/survei singkat; metrik otomatis hanya bila calon memilih ikut.

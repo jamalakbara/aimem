@@ -23,6 +23,7 @@ use std::time::Duration;
 pub const MARGIN: Duration = Duration::from_secs(5 * 60);
 
 /// Where the user's logins are, and the clock (injected, 17 §3).
+#[cfg_attr(test, derive(Clone))]
 pub struct Logins {
     /// `~/.claude/.credentials.json` (agent runs and the judge).
     pub claude: Option<PathBuf>,
