@@ -1,0 +1,15 @@
+[project]
+name = "kestrelpine-api"
+version = "2.14.1"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.115.6",
+    "sqlalchemy==2.0.36",
+    "weasyprint==63.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4", "ruff==0.8.4", "httpx==0.28.1"]
+
+[tool.ruff]
+line-length = 100

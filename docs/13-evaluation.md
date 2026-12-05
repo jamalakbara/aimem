@@ -193,3 +193,16 @@ Set dibangun bertahap menuju 14 kasus. Kasus baru divalidasi sebelum dibekukan: 
 | skills-everywhere | dev | lulus 5/5 | lulus 5/5 | gagal 0/5 (putaran 1) | — |
 
 Codex `off` untuk kedua kasus dev tidak diulang: tesnya hanya makin ketat, jadi hasil gagal tidak bisa berubah menjadi lulus. Kalimat tugas ratio-delta-relative dinetralkan setelah putaran pertama (tidak lagi menyebut "untuk metrik rasio"), tanpa mengubah fakta yang tertebak. Konsekuensinya, kedua kasus held-out itu sensitif terhadap satu fakta saja per kasus. Ini diterima untuk M0 dan dipertimbangkan ulang saat set diperbarui (§6). Total validasi kasus kode: 23 run agent (langganan), Claude US$0,62 setara API (8 run), tidak ditagih.
+
+**Kasus rubrik baru** (pengaturan sama; judge Claude Code `sonnet`, prompt `judge/rubric-v0.md`; 1 run per sel; 2026-12-05). `oracle` dari putaran kedua, setelah kriteria diperketat menurut tinjauan independen; Codex `off` dari putaran pertama (kriteria hanya makin ketat, jadi hasil gagal tidak bisa berubah menjadi lulus):
+
+| Kasus | Split | Sesi | Claude oracle | Codex oracle | Codex off | Kriteria tertebak `off` |
+|-------|-------|------|---------------|--------------|-----------|--------------------------|
+| eval-budget-plan | dev | 1 | lulus 1,0 | lulus 1,0 | gagal 0,0 | — |
+| merge-revert-reland | dev | 2 | lulus 1,0 | lulus 0,91 (R5 terlewat) | gagal 0,27 | F1 (revert dari revert, terbaca dari riwayat "rollback") |
+| hero-live-log | held-out | 1 | lulus 1,0 | lulus 0,86 (R5, judge terlalu ketat; kriteria diperjelas) | gagal 0,0 | — |
+| hotfix-release-flow | held-out | 2 | lulus 1,0 | lulus 1,0 | gagal 0,0 | — |
+| local-stack-runbook | held-out | 1 | lulus 1,0 | lulus 1,0 | gagal 0,36 | F3, F5 (dari `compose.yaml` dan perintah `create-all` di repo) |
+| memory-product-brief | held-out | 1 | lulus 1,0 | lulus 1,0 | gagal 0,0 | — |
+
+Angka adalah skor judge berbobot (lulus ≥ 0,6; eval-budget-plan ≥ 0,7 supaya dokumen tanpa kedua pengaman anggaran tidak lulus). Total 30 run agent (langganan) dan 30 panggilan judge; setara API Claude US$0,78 untuk agent dan US$1,13 untuk judge, tidak ditagih. Kasus meta (eval-budget-plan, memory-product-brief) memakai produk fiktif "Driftmoss" dengan angka yang diubah, dan repo-nya tidak memuat dokumen aimem. Nama fiktif yang ternyata dipakai organisasi nyata diganti (Brightline/Brightpost menjadi Kestrelpine, Tidepool menjadi Driftmoss) di semua kasus, termasuk pilot; perubahan ini kosmetik dan tidak mengubah label.

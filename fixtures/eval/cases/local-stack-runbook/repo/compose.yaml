@@ -1,0 +1,40 @@
+services:
+  app:
+    build: .
+    command: python -m kestrelpine.app
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./keys:/app/keys:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - cache
+
+  worker:
+    build: .
+    command: python -m kestrelpine.worker
+    env_file: .env
+    volumes:
+      - ./keys:/app/keys:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - cache
+
+  cache:
+    image: redis:7-alpine
+
+  db:
+    image: postgres:15
+    profiles: ["db"]
+    environment:
+      POSTGRES_USER: kestrelpine
+      POSTGRES_PASSWORD: kestrelpine
+      POSTGRES_DB: kestrelpine
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+
+volumes:
+  dbdata:

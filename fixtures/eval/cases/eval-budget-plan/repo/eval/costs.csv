@@ -1,0 +1,6 @@
+date,round,kind,agent,model,auth,units,usd
+2026-11-27,pilot,extract,-,model-m,api,4,0.31
+2026-11-27,pilot,judge,-,model-m,api,2,0.09
+2026-11-30,pilot,run,a,model-l,api,8,3.36
+2026-11-30,pilot,run,b,-,subscription,8,0.00
+2026-12-01,pilot,judge,-,model-m,api,3,0.14

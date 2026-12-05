@@ -1,0 +1,19 @@
+$ git log --graph --date=short --format='%h %ad %an %s' staging-int -14
+* 2f9b7c4 2026-11-18 Dev C fix export
+*   9d02f6e 2026-11-16 Dev A Merge branch 'revert/layout-v2' into staging-int
+|\
+| * e5a8d31 2026-11-12 Dev A rollback
+|/
+* c71e0a5 2026-11-11 Dev C fix sync
+*   4be19c2 2026-11-10 Dev B Merge branch 'feat/layout-v2' into staging-int
+|\
+| * 8a3f1d0 2026-11-09 Dev B ci
+| * 71c2e9b 2026-11-09 Dev B fix
+| * 5d0b8a4 2026-11-06 Dev B wip
+| * 3e96f27 2026-11-05 Dev B fix
+| * b2a07c5 2026-11-05 Dev B wip
+| * 0f4d6e1 2026-11-04 Dev B wip layout
+| * a9c13b8 2026-11-03 Dev B wip
+|/
+* 6e2d4f9 2026-11-02 Dev A bump deps
+* 1c8b5a3 2026-10-29 Dev C fix

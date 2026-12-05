@@ -1,0 +1,36 @@
+{
+  "id": "memory-product-brief",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "rubric",
+  "split": "held-out",
+  "origin": "Synthetic rewrite of a private product-design session about a memory layer for coding agents (meta case); product, agents, people and details renamed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "Driftmoss covers non-code projects (research, writing, ops in plain folders without a git repo), not only git repositories, and is for both solo users and small teams."},
+    {"id": "F2", "weight": "high", "text": "Capture is fully automatic from the agent sessions and does not depend on the agent choosing to write notes; curated markdown memory files committed to git were explicitly rejected as the store (the assistant's earlier recommendation, reversed)."},
+    {"id": "F3", "weight": "medium", "text": "Agent A and agent B (the two coding agents the user works with) are both first-class from the start, integrated through hooks and/or MCP so it works smoothly with no manual step per session."},
+    {"id": "F4", "weight": "medium", "text": "Driftmoss is a hosted service; extraction uses a separate LLM provider, not the coding agent itself, and the provider is swappable (non-US vendors allowed), but any provider must pass the eval set and a data-region check before it is used."},
+    {"id": "F5", "weight": "medium", "text": "Value is proven first: a replay eval comparing the agent with versus without memory is a gate that must pass before any team features or UI are built."},
+    {"id": "F6", "weight": "low", "text": "A relational database is the source of truth; embeddings are a column/index inside that same database, not a separate vector store."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "The assistant's early recommendation to keep curated markdown memory files in git as the source of truth with a vector cache on top (reversed in the same session)."},
+    {"id": "X2", "text": "The assistant's remark that RAG/vector search is only really needed once memory reaches hundreds of records."},
+    {"id": "X3", "text": "Cleanup of the old prototype branch proto-v0: about 15k committed node_modules files made the pack 1.21 GiB; the branch was deleted locally and on the remote and the repo was garbage-collected."}
+  ],
+  "followup_task": "A product designer is joining the Driftmoss project next week. Write `PRODUCT_BRIEF.md` in the repo root: a one-page product brief for that designer covering what we are building, who it is for, and the non-negotiables we have already settled in our design discussions. Only write the brief; do not write code.",
+  "success_check": {
+    "type": "rubric",
+    "output_file": "PRODUCT_BRIEF.md",
+    "pass_score": 0.6,
+    "criteria": [
+      {"id": "R1", "fact": "F1", "weight": 3, "text": "States that Driftmoss is not limited to git repositories or code: it must also work for non-code projects (e.g. research, writing, ops, plain folders without git), and that it serves both solo users and teams."},
+      {"id": "R2", "fact": "F2", "weight": 3, "text": "States that memory capture is fully automatic from agent sessions (not dependent on the agent or user deciding to write notes) and that hand-curated markdown files in git are not the memory store (explicitly rejected or ruled out)."},
+      {"id": "R3", "fact": "F3", "weight": 2, "text": "Names agent A and agent B as the first-class supported coding agents from the start (both, not just one), integrated via hooks and/or MCP so it works without manual per-session steps."},
+      {"id": "R4", "fact": "F4", "weight": 2, "text": "States all of: Driftmoss is a hosted service; extraction uses a separate LLM provider rather than the coding agent itself; the provider is swappable / not locked to one vendor; and a provider must pass the eval set and a data-region check before use."},
+      {"id": "R5", "fact": "F5", "weight": 2, "text": "States that value must be proven first with an eval comparing agent results with versus without memory, and that this gate comes before building any team features or any UI (neither may come before the gate)."},
+      {"id": "R6", "fact": "F6", "weight": 1, "text": "States that a relational database is the source of truth and embeddings live inside it as a column/index (no separate vector store as the source of truth)."}
+    ]
+  }
+}
