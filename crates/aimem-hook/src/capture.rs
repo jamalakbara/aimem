@@ -9,7 +9,7 @@ use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -119,13 +119,14 @@ fn capture(
 ) -> io::Result<()> {
     let session = data.join("capture").join(&stop.session_id);
     private_dir(&session)?;
-    let lock = open_regular(&session.join("lock"), OFlags::RDWR | OFlags::CREATE)?;
-    if lock.try_lock().is_err() || !time_left() {
-        return Ok(());
-    }
     let marker = session.join("incognito");
     if off {
         open_regular(&marker, OFlags::WRONLY | OFlags::CREATE)?;
+        return Ok(());
+    }
+    let lock = open_regular(&session.join("lock"), OFlags::RDWR | OFlags::CREATE)?;
+    if lock.try_lock().is_err() || !time_left() {
+        return Ok(());
     }
     match marker.symlink_metadata() {
         Ok(_) => return Ok(()),
@@ -183,6 +184,15 @@ fn capture(
     let mut file = open_regular(&pending, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL)?;
     json_line(&mut file, &checkpoint)?;
     file.write_all(&rows)?;
+    file.sync_data()?;
+    match marker.symlink_metadata() {
+        Ok(_) => {
+            fs::remove_file(pending)?;
+            return Ok(());
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
     // A cursor is visible only together with its complete batch. An
     // interrupted write leaves the old cursor and a replaceable temp file.
     fs::rename(pending, spool.join(format!("{next:020}.jsonl")))
@@ -190,27 +200,61 @@ fn capture(
 
 fn latest(spool: &Path, time_left: impl Fn() -> bool) -> io::Result<(u64, Checkpoint)> {
     let mut sequence = 0;
+    let mut committed = Vec::new();
     for entry in fs::read_dir(spool)? {
         if !time_left() {
             return Err(io::ErrorKind::TimedOut.into());
         }
         let name = entry?.file_name();
-        if let Some(n) = name
-            .to_str()
-            .and_then(|name| name.strip_suffix(".jsonl"))
-            .filter(|n| n.len() == 20)
-            .and_then(|n| n.parse::<u64>().ok())
-        {
+        let Some((index, extension)) = name.to_str().and_then(|name| name.split_once('.')) else {
+            continue;
+        };
+        if index.len() != 20 || !matches!(extension, "jsonl" | "corrupt") {
+            continue;
+        }
+        if let Ok(n) = index.parse::<u64>() {
             sequence = sequence.max(n);
+            if extension == "jsonl" {
+                committed.push(n);
+            }
         }
     }
-    if sequence == 0 {
-        return Ok((0, Checkpoint::default()));
+    committed.sort_unstable_by(|a, b| b.cmp(a));
+    for candidate in committed {
+        if !time_left() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        let path = spool.join(format!("{candidate:020}.jsonl"));
+        match read_checkpoint(&path) {
+            Ok(checkpoint) => return Ok((sequence, checkpoint)),
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                fs::rename(path, spool.join(format!("{candidate:020}.corrupt")))?;
+            }
+            Err(error) => return Err(error),
+        }
     }
-    let file = open_regular(&spool.join(format!("{sequence:020}.jsonl")), OFlags::RDONLY)?;
+    Ok((sequence, Checkpoint::default()))
+}
+
+fn read_checkpoint(path: &Path) -> io::Result<Checkpoint> {
+    let mut file = open_regular(path, OFlags::RDONLY)?;
+    if file.metadata()?.len() == 0 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    file.seek(SeekFrom::End(-1))?;
+    let mut last = [0];
+    file.read_exact(&mut last)?;
+    if last != *b"\n" {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    file.rewind()?;
     let mut header = Vec::new();
     BufReader::new(file.take(4096)).read_until(b'\n', &mut header)?;
-    Ok((sequence, serde_json::from_slice(&header)?))
+    if !header.ends_with(b"\n") {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    serde_json::from_slice(&header)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 fn private_dir(path: &Path) -> io::Result<()> {

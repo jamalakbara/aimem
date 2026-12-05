@@ -358,3 +358,27 @@ fn stop_retries_after_lock_contention_and_interrupted_write() {
     assert!(!session.join("pending.jsonl").exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn stop_recovers_from_an_empty_published_segment() {
+    let dir = tmp_dir("capture-corrupt");
+    let transcript = dir.join("session.jsonl");
+    std::fs::write(
+        &transcript,
+        "{\"type\":\"user\",\"sessionId\":\"synthetic-session\",\"message\":{\"content\":\"recover this\"}}\n",
+    )
+    .unwrap();
+    let spool = dir.join("data/capture/synthetic-session/spool");
+    std::fs::create_dir_all(&spool).unwrap();
+    std::fs::write(spool.join("00000000000000000001.jsonl"), "").unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    assert!(spool.join("00000000000000000001.corrupt").is_file());
+    assert!(
+        std::fs::read_to_string(spool.join("00000000000000000002.jsonl"))
+            .unwrap()
+            .contains("recover this")
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
