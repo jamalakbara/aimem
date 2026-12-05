@@ -195,3 +195,9 @@ Unit ternormalisasi yang dibaca adapter dari transkrip atau masukan hook (06 §2
 `tool`: `name?` (ada pada pemanggilan; kosong pada hasil), `call_id?` (ID dari agent yang memasangkan pemanggilan dengan hasilnya), `args_summary?` (argumen JSON ringkas: tiap string ≤ 60 karakter, total ≤ 200 karakter, keduanya **termasuk** elipsis `…`, kunci terurut), `error` (hasil melaporkan galat; tidak diserialisasi bila `false`).
 
 Pemanggilan dan hasil tool adalah **dua event terpisah** yang dipasangkan lewat `call_id`, karena keduanya bisa jatuh di delta berbeda (D52).
+
+## 13. Spool capture lokal (M1, D61)
+
+Spool dipartisi per sesi. Setiap segmen JSONL bernomor memuat satu baris checkpoint, diikuti nol atau lebih baris event. Checkpoint berisi `cursor` adapter (`offset`, `discarding`, `file_id` opsional dengan `dev` dan `ino`, serta `tail_hash`) dan `turn_key` terakhir sebagai larik 32 byte. Baris event berisi `turn_key` (hex kecil) dan `event` (`SessionEvent`, §12), setelah penyaringan. Segmen tanpa event dapat memajukan kursor melewati baris yang diabaikan.
+
+Untuk capture awal, unit rantai §6 adalah satu `SessionEvent` yang lolos penyaringan. Isi yang di-hash adalah UTF-8 JSON ringkas dari larik `[role, text, tool_signature]`. `tool_signature` bernilai `null` atau larik `[name, error]` dengan nama opsional. Teks memakai NFC, LF dan pangkas spasi di ujung setiap baris. Timestamp, locator, argumen, dan ID internal agent dikecualikan dari hash. Kunci dihitung dari byte UTF-8 ID sesi, 32 byte kunci sebelumnya (nol pada awal atau reset), dan 32 byte SHA-256 isi. ID tool dan entri yang lolos penyaringan tetap dipakai sebagai locator, sedangkan ID yang akan berubah karena penyaringan diganti dengan digest SHA-256 yang deterministik agar pasangan tool tetap bisa dicocokkan.

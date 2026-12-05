@@ -21,7 +21,7 @@
 Hook dimulai cepat: tanpa dependensi berat, tanpa inisialisasi model, tanpa membuka koneksi yang tak perlu.
 
 ## 3. Spool dan unggah
-- Spool: file JSONL append-only per device; tulis atomik; tiap event membawa `turn_key` (rantai hash isi per turn, 03 §6) sebagai kunci idempotensi, bukan offset file.
+- Spool lokal bersifat append-only dan terdiri dari segmen JSONL per sesi (03 §13, D61). Hook memakai lock sesi tanpa menunggu, menulis segmen sementara dengan izin 0600, lalu menerbitkannya dengan rename atomik. Segmen yang belum diterbitkan diabaikan dan diganti pada pemanggilan berikutnya. Kursor dan event dikomit bersama. Kunci idempotensi adalah `turn_key`. Saat daemon mulai mengonsumsi spool, checkpoint terakhir tiap sesi perlu dipertahankan sebelum segmen dibersihkan.
 - `aimemd` mengunggah berkelompok dengan retry dan backoff eksponensial; server menolak duplikat berdasarkan kunci.
 - Batas ukuran spool dan umur; saat penuh, buang event terlama **dengan peringatan** di `doctor`, bukan macet.
 - Pemulihan: setelah crash, daemon melanjutkan dari offset terakhir dan memindai transkrip yang terlewat.

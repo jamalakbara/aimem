@@ -23,7 +23,7 @@
 | Audit dependensi | `cargo-deny` / `cargo-audit` | Lisensi dan kerentanan |
 | UI web (M8) | Ditentukan saat M8 | Bukan bagian prototipe |
 
-Catatan kinerja hook: crate `aimem-hook` **tidak** boleh memakai `tokio` atau klien HTTP (hook tidak menyentuh jaringan, D11); hanya I/O sinkron, `serde_json`, dan `rusqlite`. Ini menjaga start beberapa milidetik dan ukuran binary kecil. Ukur start dan ukuran di M0 (16 Q16). **Terukur 2026-12-05:** median ~3 ms, biner 2,3 MiB (`tools/hook-bench`).
+Catatan kinerja hook: crate `aimem-hook` **tidak** boleh memakai `tokio` atau klien HTTP (hook tidak menyentuh jaringan, D11); memakai I/O sinkron, decoding JSON, adapter ringan, penyaringan lokal, dan SQLite. Ini menjaga start beberapa milidetik dan ukuran binary kecil. Ukur start dan ukuran di M0 (16 Q16). **Terukur 2026-12-05:** median ~3 ms, biner 2,3 MiB (`tools/hook-bench`).
 
 ### 1.1 Alasan memilih Rust, dan harganya
 Dipilih (D34) karena:
@@ -80,7 +80,7 @@ Aplikasi web (M8) ditempatkan terpisah saat tiba waktunya.
 - `aimem-schema` tidak bergantung pada crate internal lain.
 - `aimem-core` bergantung pada `aimem-schema` dan **trait** (provider, store), bukan implementasi konkret.
 - `aimem-adapters` hanya bergantung pada `aimem-schema`. Hanya adapter yang mengetahui format agent.
-- `aimem-hook` bergantung pada `aimem-schema` dan pembaca cache/spool tipis; **tidak** mengimpor `aimem-core`, `tokio`, atau klien HTTP.
+- `aimem-hook` bergantung pada `aimem-schema`, `aimem-adapters` (format agent), dan pembaca cache/spool tipis; **tidak** mengimpor `aimem-core`, `tokio`, atau klien HTTP.
 - `aimemd`, `aimem-mcp`, `aimem`, `aimem-server` merakit implementasi konkret.
 - `aimem-eval` boleh memakai `aimem-core`, `aimem-adapters`, dan `aimem-providers`; tidak dipakai produksi. Ia satu-satunya tempat yang menjalankan proses agent dan memanggil API berbayar untuk eval (perlu persetujuan, AGENTS.md).
 - Semua efek samping (jaringan, disk, waktu, LLM, proses) diinjeksikan lewat trait agar dapat diuji.

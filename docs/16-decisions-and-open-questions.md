@@ -66,6 +66,7 @@
 | D58 | **Sesi internal di sisi daemon (Q21, 2026-12-05).** Hook melewati `AIMEM_INTERNAL=1`. Untuk agent internal, utamakan tanpa persistensi (seperti judge dalam sandbox D55). Bila transkrip diperlukan, adapter mengarahkan `CLAUDE_CONFIG_DIR` atau `CODEX_HOME` ke direktori internal aimem di luar akar pantauan. Daemon menolak path internal sebelum membaca atau mengantrekan, termasuk alias symlink. Uji di irisan daemon dengan transkrip sintetis internal, alias, dan sesi normal sebagai kontrol. Agent yang dievaluasi memakai home sementara dan hook eksplisit tanpa penanda internal. | 04 §7, 13 §7 |
 | D59 | **Verifikasi pustaka M0 (Q5, 2026-12-05).** Dokumentasi upstream mengonfirmasi `rmcp` mendukung server MCP stdio dan `pgvector` mendukung SQLx serta Rust-Postgres. `rmcp` menjadi kandidat utama M4. Klien Postgres dipilih di M5. Uji integrasi di masing-masing milestone. | 17 §1.3 |
 | D60 | **Konvensi setelah M0 (2026-12-05).** Pertahankan Q12 dan Q14. Bawa pelajaran, dokumen, dan pola evaluasi v1 sesuai 18. Gunakan Bahasa Indonesia untuk dokumen dan bahasa Inggris untuk identifier serta pesan CLI. | 18, 19 |
+| D61 | **Capture Stop lokal M1 (2026-12-05).** Publikasikan delta dan kursor dalam satu segmen JSONL atomik per sesi. Pakai lock tanpa menunggu, penanda incognito di luar spool, dan filter lokal sebelum membentuk rantai hash. Jalur pertama mendukung Claude Code di Linux/macOS. | 03 §13, 04 §1.1, 11 §3 |
 
 ## 2. Diputuskan sebagai usulan (menunggu konfirmasi)
 

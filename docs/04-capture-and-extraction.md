@@ -20,6 +20,16 @@
 
 Prompt pengguna adalah sinyal bernilai tinggi (koreksi, preferensi, "jangan pakai X"). Selalu ditangkap kecuali incognito.
 
+### 1.1 Capture lokal dari Claude Code (M1)
+
+Pada Linux dan macOS, pasang perintah `/path/ke/aimem-hook capture claude-code` sebagai hook `Stop` dengan `timeout` 2 detik (D53). Perintah membaca JSON dari stdin dan selalu keluar dengan kode 0. Dalam irisan awal, ukuran masukan dibatasi 64 KiB dan waktu baca 25 ms. Satu pemanggilan membaca paling banyak 256 KiB delta dari transkrip biasa dengan jalur absolut. Baris parsial menunggu pemanggilan berikutnya. Baris yang melebihi satu jendela dilewati oleh adapter. Pembacaan lanjutan mengikuti kursor pada `Stop` berikutnya.
+
+Direktori data diambil dari `AIMEM_DATA_DIR` absolut, lalu `XDG_DATA_HOME/aimem`, lalu `~/.local/share/aimem`. Spool berada di `capture/<session_id>/spool/` di bawah direktori data. `AIMEM_OFF=1` menulis penanda lokal `incognito` di direktori sesi, di luar spool. Pemanggilan berikutnya untuk sesi tersebut melewati pengambilan data. Sesi dengan `AIMEM_INTERNAL=1` dilewati sebelum membaca masukan.
+
+Penyaringan awal membuang blok memori dan argumen tool, melewati hasil tool yang sukses, menyimpan pesan error tool hingga 512 karakter, serta mengganti secret yang terdeteksi oleh pola atau ambang entropi. Pilihan tiga level penyaringan, pengelolaan retensi spool, dan pembacaan cadangan oleh daemon ditangani di irisan berikutnya.
+
+Uji langsung di Linux (2026-12-05) memakai satu sesi Claude Code Haiku dengan dua giliran sintetis. Hook `Stop` menerbitkan dua segmen berisi masing-masing dua event dengan kunci yang tidak berulang. Uji memakai langganan dengan biaya setara API sekitar US$0,00159. Konfigurasi, transkrip, dan spool uji tersimpan di direktori sementara yang dibersihkan setelah uji.
+
 ## 2. Penyaringan sebelum keluar dari device
 Urutan, semuanya **di device**, sebelum spool diunggah:
 1. **Incognito?** Bila ya, tidak ada yang ditulis.

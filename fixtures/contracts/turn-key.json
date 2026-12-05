@@ -1,0 +1,9 @@
+{
+  "session_id": "synthetic-session",
+  "source_text": "A café  ",
+  "normalized_text": "A café",
+  "keys": [
+    "2a785731ddde0933810fe348e3b59d53b99a0463c42ba4fde1cd9957d5c2ef62",
+    "6e379ffdbf968b52dc43d0171f43ad336ade0f3a443fb79dd1f571f02bc18bc5"
+  ]
+}

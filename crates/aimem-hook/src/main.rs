@@ -13,6 +13,14 @@ fn main() -> ExitCode {
             .skip(1)
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
+        #[cfg(unix)]
+        if args == ["capture", "claude-code"] {
+            if !internal {
+                let _ = aimem_hook::capture::run();
+            }
+            return;
+        }
+
         let _ = aimem_hook::run(&args, internal, io::stdout().lock());
     });
     ExitCode::SUCCESS

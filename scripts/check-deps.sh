@@ -49,7 +49,7 @@ HTTP_AND_ASYNC=(tokio async-std smol reqwest hyper ureq isahc surf curl attohttp
 
 # Hook: synchronous, no network, no core (AGENTS.md #2, docs/17 §3).
 forbid aimem-hook "hook is sync and offline" "${HTTP_AND_ASYNC[@]}"
-only_internal aimem-hook aimem-schema
+only_internal aimem-hook aimem-schema aimem-adapters
 
 # Schema has no internal dependencies; adapters only know the schema.
 only_internal aimem-schema
