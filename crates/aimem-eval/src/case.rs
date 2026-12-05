@@ -77,6 +77,17 @@ impl SplitFilter {
     }
 }
 
+/// What `run` and `extract` use without `--split`: held-out cases run
+/// only when asked for (docs/13 §1, D56).
+pub const DEFAULT_RUN_SPLIT: SplitFilter = SplitFilter::Only(Split::Dev);
+
+/// `cases` in order, `repeat` times over: round 1 of every case, then
+/// round 2, and so on. A batch that stops early leaves its last round
+/// partial.
+pub fn rounds(cases: &[Case], repeat: u32) -> impl Iterator<Item = &Case> {
+    (0..repeat).flat_map(move |_| cases)
+}
+
 /// The cases a command runs: those in `filter`, narrowed to `wanted` ids
 /// when given. Naming a case outside `filter` is an error, so a held-out
 /// case never runs by accident (docs/13 §1).
@@ -375,33 +386,49 @@ mod tests {
 
     #[test]
     fn select_keeps_held_out_cases_out_unless_asked() {
-        let mut all = load_all(&fixtures()).unwrap();
-        all[0].split = Split::HeldOut;
-        let held = all[0].id.clone();
-        let n = all.len();
+        // Two cases with controlled splits, independent of the fixture set.
+        let all = load_all(&fixtures()).unwrap();
+        let mut dev = all[0].clone();
+        let mut held = all[1].clone();
+        dev.split = Split::Dev;
+        held.split = Split::HeldOut;
+        let (d, h) = (dev.id.clone(), held.id.clone());
+        let two = vec![dev, held];
         let ids = |v: Vec<Case>| v.into_iter().map(|c| c.id).collect::<Vec<_>>();
+        let pick = |f, w: &[String]| select(two.clone(), f, w);
 
-        let dev = ids(select(all.clone(), SplitFilter::Only(Split::Dev), &[]).unwrap());
-        assert_eq!(dev.len(), n - 1);
-        assert!(!dev.contains(&held));
         assert_eq!(
-            ids(select(all.clone(), SplitFilter::Only(Split::HeldOut), &[]).unwrap()),
-            std::slice::from_ref(&held)
+            ids(pick(SplitFilter::Only(Split::Dev), &[]).unwrap()),
+            [d.as_str()]
         );
-        assert_eq!(select(all.clone(), SplitFilter::All, &[]).unwrap().len(), n);
-
-        let e = select(
-            all.clone(),
-            SplitFilter::Only(Split::Dev),
-            std::slice::from_ref(&held),
-        )
-        .unwrap_err();
+        assert_eq!(
+            ids(pick(SplitFilter::Only(Split::HeldOut), &[]).unwrap()),
+            [h.as_str()]
+        );
+        assert_eq!(
+            ids(pick(SplitFilter::All, &[]).unwrap()),
+            [d.clone(), h.clone()]
+        );
+        let e = pick(SplitFilter::Only(Split::Dev), std::slice::from_ref(&h)).unwrap_err();
         assert!(e.contains("--split held-out"), "{e}");
+        let e = pick(SplitFilter::Only(Split::HeldOut), std::slice::from_ref(&d)).unwrap_err();
+        assert!(e.contains("--split dev"), "{e}");
         assert_eq!(
-            ids(select(all.clone(), SplitFilter::All, std::slice::from_ref(&held)).unwrap()),
-            [held]
+            ids(pick(SplitFilter::All, std::slice::from_ref(&h)).unwrap()),
+            [h]
         );
-        assert!(select(all, SplitFilter::All, &["nope".into()]).is_err());
+        assert!(pick(SplitFilter::All, &["nope".into()]).is_err());
         assert!(SplitFilter::parse("heldout").is_err());
+        assert_eq!(DEFAULT_RUN_SPLIT, SplitFilter::Only(Split::Dev));
+    }
+
+    #[test]
+    fn rounds_repeat_the_whole_batch_in_order() {
+        let all = load_all(&fixtures()).unwrap();
+        let two = &all[..2];
+        let order: Vec<&str> = rounds(two, 3).map(|c| c.id.as_str()).collect();
+        let (a, b) = (two[0].id.as_str(), two[1].id.as_str());
+        assert_eq!(order, [a, b, a, b, a, b]);
+        assert_eq!(rounds(two, 0).count(), 0);
     }
 }

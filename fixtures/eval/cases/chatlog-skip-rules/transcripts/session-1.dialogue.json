@@ -41,7 +41,7 @@
    "u": "itu __pycache__ kenapa nongol ya? perasaan kemarin nggak ada"
   },
   {
-   "a": "Itu bytecode yang dibuat Python waktu tes dijalankan (`python3 -m unittest ...`). Tidak berbahaya dan tidak ikut ke commit selama tidak di-`git add`. Kalau mau rapi bisa ditambah `.gitignore`, tapi itu di luar urusan parser."
+   "a": "Itu bytecode yang dibuat Python waktu tes dijalankan (`python3 -m unittest ...`). Tidak berbahaya dan tidak ikut ke commit selama tidak di-`git add`."
   },
   {
    "u": "oke biarin aja dulu. eh satu lagi, python di CI versi berapa sih? lokal aku 3.14"

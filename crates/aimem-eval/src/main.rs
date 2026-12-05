@@ -22,7 +22,9 @@
 //! `<out>/extract.jsonl`, where `<out>` is `--out`, else `$AIMEM_EVAL_DIR`,
 //! else `$XDG_DATA_HOME/aimem/internal/eval` (outside the repo, Q21).
 
-use aimem_eval::case::{Case, Split, SplitFilter, SuccessCheck, load_all, select};
+use aimem_eval::case::{
+    Case, DEFAULT_RUN_SPLIT, SplitFilter, SuccessCheck, load_all, rounds, select,
+};
 use aimem_eval::exec::RealExec;
 use aimem_eval::extract::{ExtractOptions, Prices, extract_case};
 use aimem_eval::judge::JUDGE_TIMEOUT;
@@ -262,15 +264,14 @@ fn run(args: &mut Args) -> Result<bool, String> {
         return Err("--repeat must be at least 1".into());
     }
     let out = out_dir(args)?;
-    let cases = cases(args, SplitFilter::Only(Split::Dev))?;
+    let cases = cases(args, DEFAULT_RUN_SPLIT)?;
     args.done()?;
     let exec = sandbox()?;
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let _lock = OutLock::take(&out)?;
     sweep(&out);
     let mut all_ok = true;
-    // Whole batch per round, so an early stop leaves complete rounds.
-    for case in (0..repeat).flat_map(|_| &cases) {
+    for case in rounds(&cases, repeat) {
         // Stop the batch, rather than record invalid runs, when a login
         // would need a refresh before this run (and its judge) could end.
         opts.logins.check(agent, opts.agent_timeout + MARGIN)?;
@@ -345,7 +346,7 @@ fn extract(args: &mut Args) -> Result<bool, String> {
         .take("--judge-model")
         .unwrap_or_else(|| "sonnet".into());
     let out = out_dir(args)?;
-    let cases = cases(args, SplitFilter::Only(Split::Dev))?;
+    let cases = cases(args, DEFAULT_RUN_SPLIT)?;
     args.done()?;
     let key = std::fs::read_to_string(&key_file).map_err(|e| format!("{key_file}: {e}"))?;
     let provider =
