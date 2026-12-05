@@ -1,8 +1,0 @@
-aimem: 1
-project: aimem
-name: aimem
-mode: solo
-sync: none
-roles: [dev, pm, qa, db, devops, analyst]
-adapters:
-  targets: [agents]

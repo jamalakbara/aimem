@@ -1,5 +1,0 @@
-packages:
-  - "packages/*"
-allowBuilds:
-  onnxruntime-node: false
-  protobufjs: false

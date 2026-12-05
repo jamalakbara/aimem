@@ -1,7 +1,0 @@
-node_modules/
-dist/
-*.tsbuildinfo
-.aimem/.cache/
-.DS_Store
-coverage/
-test-results/
