@@ -134,10 +134,17 @@ fn validate(c: &Case) -> Result<(), CaseError> {
         }
     }
     let is_fact = |id: &str| c.important_facts.iter().any(|f| f.id == id);
+    match (&c.kind, &c.success_check) {
+        (Kind::Code, SuccessCheck::Tests { .. }) | (Kind::Rubric, SuccessCheck::Rubric { .. }) => {}
+        _ => return err("kind does not match success_check type".into()),
+    }
     match &c.success_check {
         SuccessCheck::Tests { command, fact_map } => {
             if command.is_empty() {
                 return err("empty check command".into());
+            }
+            if fact_map.is_empty() {
+                return err("empty fact_map".into());
             }
             if !c.dir.join("checks").is_dir() {
                 return err("tests check needs checks/".into());
@@ -147,12 +154,26 @@ fn validate(c: &Case) -> Result<(), CaseError> {
             }
         }
         SuccessCheck::Rubric {
+            output_file,
             pass_score,
             criteria,
-            ..
         } => {
             if criteria.is_empty() || !(0.0..=1.0).contains(pass_score) {
                 return err("rubric needs criteria and 0 <= pass_score <= 1".into());
+            }
+            if !is_plain_relative(output_file) {
+                return err(format!(
+                    "output_file {output_file:?} must be a plain relative path"
+                ));
+            }
+            let mut seen = HashSet::new();
+            for cr in criteria {
+                if !seen.insert(cr.id.as_str()) {
+                    return err(format!("duplicate criterion id {}", cr.id));
+                }
+                if cr.weight == 0 {
+                    return err(format!("criterion {} has weight 0", cr.id));
+                }
             }
             if let Some(cr) = criteria.iter().find(|cr| !is_fact(&cr.fact)) {
                 return err(format!(
@@ -163,6 +184,15 @@ fn validate(c: &Case) -> Result<(), CaseError> {
         }
     }
     Ok(())
+}
+
+/// Relative, non-empty, and only normal components (no `..`, no root).
+pub fn is_plain_relative(p: &str) -> bool {
+    let path = Path::new(p);
+    !p.is_empty()
+        && path
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
 }
 
 /// Every case directory under `root` (sorted).
@@ -191,26 +221,66 @@ mod tests {
         assert!(cases.iter().any(|c| c.kind == Kind::Rubric));
     }
 
-    #[test]
-    fn rejects_unknown_fact_reference() {
-        let src = fixtures().join("metric-glossary");
-        let tmp = std::env::temp_dir().join(format!("aimem-eval-case-{}", std::process::id()));
-        let dir = tmp.join("metric-glossary");
+    /// Loads a copy of fixture `id` with one text replacement in case.json.
+    fn load_edited(id: &str, from: &str, to: &str) -> Result<Case, CaseError> {
+        let tmp = std::env::temp_dir().join(format!(
+            "aimem-eval-case-{}-{}",
+            std::process::id(),
+            from.len() * 31 + to.len()
+        ));
+        let dir = tmp.join(id);
         let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(dir.join("transcripts")).unwrap();
-        std::fs::create_dir_all(dir.join("repo")).unwrap();
-        std::fs::create_dir_all(dir.join("checks")).unwrap();
-        std::fs::copy(
-            src.join("transcripts/session-1.jsonl"),
-            dir.join("transcripts/session-1.jsonl"),
-        )
-        .unwrap();
-        let text = std::fs::read_to_string(src.join("case.json"))
-            .unwrap()
-            .replace("\"test_f5\": \"F5\"", "\"test_f5\": \"F9\"");
-        std::fs::write(dir.join("case.json"), text).unwrap();
-        let e = load(&dir).unwrap_err();
-        assert!(e.0.contains("unknown fact F9"), "{e}");
+        crate::run::copy_dir(&fixtures().join(id), &dir).unwrap();
+        let text = std::fs::read_to_string(dir.join("case.json")).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(dir.join("case.json"), text.replacen(from, to, 1)).unwrap();
+        let r = load(&dir);
         std::fs::remove_dir_all(&tmp).unwrap();
+        r
+    }
+
+    fn rejects(id: &str, from: &str, to: &str, msg: &str) {
+        let e = load_edited(id, from, to).unwrap_err();
+        assert!(e.0.contains(msg), "{e}");
+    }
+
+    #[test]
+    fn rejects_bad_cases() {
+        rejects(
+            "metric-glossary",
+            "\"test_f5\": \"F5\"",
+            "\"test_f5\": \"F9\"",
+            "unknown fact F9",
+        );
+        rejects(
+            "metric-glossary",
+            "\"kind\": \"code\"",
+            "\"kind\": \"rubric\"",
+            "kind does not match",
+        );
+        rejects(
+            "portfolio-selected-works",
+            "\"BRIEF.md\"",
+            "\"../BRIEF.md\"",
+            "plain relative path",
+        );
+        rejects(
+            "portfolio-selected-works",
+            "\"BRIEF.md\"",
+            "\"/tmp/BRIEF.md\"",
+            "plain relative path",
+        );
+        rejects(
+            "portfolio-selected-works",
+            "\"weight\": 1,",
+            "\"weight\": 0,",
+            "weight 0",
+        );
+        rejects(
+            "portfolio-selected-works",
+            "\"id\": \"R2\"",
+            "\"id\": \"R1\"",
+            "duplicate criterion id R1",
+        );
     }
 }

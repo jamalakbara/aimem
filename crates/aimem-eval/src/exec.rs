@@ -3,6 +3,7 @@
 use std::io::{self, Read};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use wait_timeout::ChildExt;
 
@@ -49,18 +50,8 @@ impl Exec for RealExec {
             .stderr(Stdio::piped())
             .spawn()?;
         // Drain pipes on threads so a chatty child cannot block on a full pipe.
-        let mut out = child.stdout.take().expect("piped");
-        let mut err = child.stderr.take().expect("piped");
-        let t_out = std::thread::spawn(move || {
-            let mut s = Vec::new();
-            let _ = out.read_to_end(&mut s);
-            s
-        });
-        let t_err = std::thread::spawn(move || {
-            let mut s = Vec::new();
-            let _ = err.read_to_end(&mut s);
-            s
-        });
+        let rx_out = drain(child.stdout.take().expect("piped"));
+        let rx_err = drain(child.stderr.take().expect("piped"));
         let (code, timed_out) = match child.wait_timeout(spec.timeout)? {
             Some(status) => (status.code(), false),
             None => {
@@ -70,16 +61,49 @@ impl Exec for RealExec {
                 (None, true)
             }
         };
-        let stdout = String::from_utf8_lossy(&t_out.join().unwrap_or_default()).into_owned();
-        let stderr = String::from_utf8_lossy(&t_err.join().unwrap_or_default()).into_owned();
+        // Also after a normal exit: stop what the run left behind in its
+        // group (background servers, test runners) so it cannot hold the
+        // pipes open or outlive the run.
+        kill_group(child.id());
+        // A descendant that left the group could still hold the pipes:
+        // give output a short grace after cleanup, then stop waiting.
+        let deadline = Instant::now() + PIPE_GRACE;
+        let stdout = collect(&rx_out, deadline);
+        let stderr = collect(&rx_err, deadline);
+        let mut note = String::new();
+        if stdout.is_none() || stderr.is_none() {
+            note = "\n[aimem-eval: output pipe still open after the run; output dropped]\n".into();
+        }
         Ok(ProcOutput {
             code,
-            stdout,
-            stderr,
+            stdout: stdout.unwrap_or_default(),
+            stderr: stderr.unwrap_or_default() + &note,
             timed_out,
             elapsed: start.elapsed(),
         })
     }
+}
+
+/// How long output may keep arriving after the deadline.
+const PIPE_GRACE: Duration = Duration::from_secs(2);
+
+fn drain(mut pipe: impl Read + Send + 'static) -> mpsc::Receiver<Vec<u8>> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = pipe.read_to_end(&mut buf);
+        let _ = tx.send(buf);
+    });
+    rx
+}
+
+/// The pipe's full contents, or `None` if it is still open at `deadline`
+/// (the reader thread is then left to finish on its own).
+fn collect(rx: &mpsc::Receiver<Vec<u8>>, deadline: Instant) -> Option<String> {
+    let wait = deadline.saturating_duration_since(Instant::now());
+    rx.recv_timeout(wait)
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
 }
 
 #[cfg(unix)]
@@ -138,5 +162,16 @@ mod tests {
         assert!(o.timed_out);
         assert_eq!(o.code, None);
         assert!(o.elapsed < Duration::from_secs(4));
+    }
+
+    #[test]
+    fn leader_exit_does_not_wait_for_background_child() {
+        // The background `sleep` keeps stdout open after `sh` exits.
+        let o = RealExec
+            .run(&spec(&["-c", "sleep 5 & echo hi"], 10_000))
+            .unwrap();
+        assert_eq!(o.code, Some(0));
+        assert_eq!(o.stdout, "hi\n");
+        assert!(o.elapsed < Duration::from_secs(4), "{:?}", o.elapsed);
     }
 }

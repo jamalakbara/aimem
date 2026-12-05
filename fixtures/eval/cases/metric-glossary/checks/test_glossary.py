@@ -52,15 +52,21 @@ class GlossaryEndpoint(unittest.TestCase):
             glossary_mod.GLOSSARY["tiktok"]["clicks"] = "Clicks on the ad that lead to a destination."
 
     def test_f4_public_slugs(self):
-        defs = defs_of("google-ads")
-        self.assertIn("cost_micros", defs)
-        self.assertNotIn("impression_abs_top", defs)
+        # One known code per public slug; filtering (F2) is not checked here.
+        for slug, code in (("meta", "spend"), ("tiktok", "clicks"),
+                           ("google-ads", "cost_micros"), ("shopee", "gmv")):
+            self.assertIn(code, defs_of(slug), slug)
+
+    def test_f4_internal_id_not_exposed(self):
+        glossary = get_glossary()  # outside assertRaises: must exist
+        with self.assertRaises(Exception):
+            glossary("google_ads")
 
     def test_f5_unknown_platform_is_not_found(self):
         from perf.api import NotFound
+        glossary = get_glossary()
         with self.assertRaises(NotFound):
-            get_glossary()("google_ads")
-
+            glossary("linkedin")
 
 if __name__ == "__main__":
     unittest.main()

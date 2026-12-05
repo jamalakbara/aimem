@@ -16,7 +16,7 @@
 use aimem_eval::case::{Case, load_all};
 use aimem_eval::exec::RealExec;
 use aimem_eval::extract::{ExtractOptions, Prices, extract_case};
-use aimem_eval::run::{AgentKind, Condition, RunOptions, isolated_codex_home, run_case};
+use aimem_eval::run::{AgentKind, Condition, RunOptions, run_case};
 use aimem_providers::OpenAiCompat;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -93,19 +93,22 @@ fn cases(args: &mut Args) -> Result<Vec<Case>, String> {
     Ok(all.into_iter().filter(|c| wanted.contains(&c.id)).collect())
 }
 
-fn out_dir(args: &mut Args) -> PathBuf {
-    if let Some(d) = args.take("--out") {
-        return PathBuf::from(d);
-    }
-    if let Ok(d) = std::env::var("AIMEM_EVAL_DIR") {
-        return PathBuf::from(d);
-    }
-    let data = std::env::var("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share")
-        });
-    data.join("aimem/internal/eval")
+/// Absolute, so paths handed to agents and hooks (which run in another
+/// cwd) resolve to the same place.
+fn out_dir(args: &mut Args) -> Result<PathBuf, String> {
+    let dir = if let Some(d) = args.take("--out") {
+        PathBuf::from(d)
+    } else if let Ok(d) = std::env::var("AIMEM_EVAL_DIR") {
+        PathBuf::from(d)
+    } else {
+        std::env::var("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share")
+            })
+            .join("aimem/internal/eval")
+    };
+    std::path::absolute(&dir).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
 fn stamp() -> String {
@@ -115,9 +118,35 @@ fn stamp() -> String {
     format!("{}", t.as_secs())
 }
 
-fn prompt(rel: &str) -> Result<String, String> {
+/// Creates a new directory `<parent>/<stamp>-<name>[-n]` that no other run
+/// owns (`create_dir` fails if it exists), and returns its id and path.
+fn unique_dir(parent: &Path, name: &str) -> Result<(String, PathBuf), String> {
+    std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let base = format!("{}-{name}", stamp());
+    for n in 0..1000 {
+        let id = if n == 0 {
+            base.clone()
+        } else {
+            format!("{base}-{n}")
+        };
+        let dir = parent.join(&id);
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok((id, dir)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("{}: {e}", dir.display())),
+        }
+    }
+    Err(format!("no free run dir for {base}"))
+}
+
+/// A prompt file and its id for the record: `<rel>@<fnv64 of contents>`.
+fn prompt(rel: &str) -> Result<(String, String), String> {
     let p = Path::new(REPO_ROOT).join("prompts").join(rel);
-    std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
+    let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    Ok((text, format!("{rel}@{hash:016x}")))
 }
 
 fn append(path: &Path, line: &impl serde::Serialize) -> Result<(), String> {
@@ -157,6 +186,7 @@ fn run(args: &mut Args) -> Result<bool, String> {
         "oracle" => Condition::Oracle,
         c => return Err(format!("unknown condition {c:?}")),
     };
+    let (rubric_template, rubric_prompt) = prompt("judge/rubric-v0.md")?;
     let mut opts = RunOptions {
         model: args.take("--model"),
         reasoning_effort: args.take("--effort"),
@@ -170,18 +200,19 @@ fn run(args: &mut Args) -> Result<bool, String> {
                 .transpose()?
                 .unwrap_or(15),
         ),
-        rubric_template: prompt("judge/rubric-v0.md")?,
+        rubric_template,
+        rubric_prompt,
         agent_env: vec![],
+        codex_auth: None,
     };
-    let out = out_dir(args);
+    let out = out_dir(args)?;
     if agent == AgentKind::Codex {
         let real = std::env::var("CODEX_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| {
                 PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".codex")
             });
-        opts.agent_env =
-            isolated_codex_home(&out.join("codex-home"), &real).map_err(|e| e.to_string())?;
+        opts.codex_auth = Some(real.join(aimem_adapters::codex::headless::AUTH_FILE));
     }
     let cases = cases(args)?;
     args.done()?;
@@ -196,9 +227,10 @@ fn run(args: &mut Args) -> Result<bool, String> {
             AgentKind::Claude => "claude",
             AgentKind::Codex => "codex",
         };
-        let run_id = format!("{}-{}-{agent_name}-{cond}", stamp(), case.id);
-        let dir = out.join("runs").join(&run_id);
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let (run_id, dir) = unique_dir(
+            &out.join("runs"),
+            &format!("{}-{agent_name}-{cond}", case.id),
+        )?;
         let rec = run_case(&RealExec, case, agent, condition, &opts, &run_id, &dir);
         append(&out.join("results.jsonl"), &rec)?;
         let facts: Vec<String> = rec
@@ -208,7 +240,13 @@ fn run(args: &mut Args) -> Result<bool, String> {
             .collect();
         println!(
             "{:5} {:26} {agent_name:6} {cond:6} wall={:6.1}s turns={:?} tools={:?} cost={:?} score={:?} facts=[{}]{}",
-            if rec.success { "PASS" } else { "FAIL" },
+            if !rec.valid {
+                "INVAL"
+            } else if rec.success {
+                "PASS"
+            } else {
+                "FAIL"
+            },
             case.id,
             rec.wall_secs,
             rec.usage.as_ref().and_then(|u| u.turns),
@@ -221,7 +259,7 @@ fn run(args: &mut Args) -> Result<bool, String> {
                 .map(|e| format!(" error={e}"))
                 .unwrap_or_default()
         );
-        all_ok &= rec.error.is_none();
+        all_ok &= rec.valid && rec.error.is_none();
     }
     println!("results: {}", out.join("results.jsonl").display());
     Ok(all_ok)
@@ -244,23 +282,33 @@ fn extract(args: &mut Args) -> Result<bool, String> {
     let judge_model = args
         .take("--judge-model")
         .unwrap_or_else(|| "sonnet".into());
-    let out = out_dir(args);
+    let out = out_dir(args)?;
     let cases = cases(args)?;
     args.done()?;
     let key = std::fs::read_to_string(&key_file).map_err(|e| format!("{key_file}: {e}"))?;
-    let provider = OpenAiCompat::new(&base_url, &key, &model, Duration::from_secs(180));
-    let extract_template = prompt("extract/v0.md")?;
-    let recall_template = prompt("judge/recall-v0.md")?;
+    let provider = OpenAiCompat::new(&base_url, &key, &model, Duration::from_secs(180))
+        .map_err(|e| e.to_string())?;
+    let host = base_url
+        .trim_start_matches("https://")
+        .split('/')
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    let (extract_template, extract_prompt) = prompt("extract/v0.md")?;
+    let (recall_template, recall_prompt) = prompt("judge/recall-v0.md")?;
     let opts = ExtractOptions {
         extract_template: &extract_template,
         recall_template: &recall_template,
+        extract_prompt: &extract_prompt,
+        recall_prompt: &recall_prompt,
+        provider: &host,
         judge_model: &judge_model,
         prices,
     };
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let mut all_ok = true;
     for case in &cases {
-        let dir = out.join("extract").join(format!("{}-{}", stamp(), case.id));
+        let (_, dir) = unique_dir(&out.join("extract"), &case.id)?;
         let rep = extract_case(&provider, &RealExec, case, &opts, &dir);
         append(&out.join("extract.jsonl"), &rep)?;
         println!(

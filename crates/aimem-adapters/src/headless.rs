@@ -44,3 +44,26 @@ pub struct RunUsage {
     pub is_error: bool,
     pub final_text: Option<String>,
 }
+
+/// What a `SessionStart` hook prints to add `text` to the agent's context.
+/// The same JSON shape works for Claude Code and Codex (D53c).
+pub fn session_start_context(text: &str) -> String {
+    serde_json::json!({"hookSpecificOutput": {
+        "hookEventName": "SessionStart",
+        "additionalContext": text,
+    }})
+    .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_start_context_is_json_envelope() {
+        let v: serde_json::Value =
+            serde_json::from_str(&session_start_context("a \"b\"\nc")).unwrap();
+        assert_eq!(v["hookSpecificOutput"]["hookEventName"], "SessionStart");
+        assert_eq!(v["hookSpecificOutput"]["additionalContext"], "a \"b\"\nc");
+    }
+}

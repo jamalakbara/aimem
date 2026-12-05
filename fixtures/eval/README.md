@@ -29,6 +29,8 @@ cases/<id>/
 Aturan menyusun tes tersembunyi (dari pilot):
 - Satu tes per fakta, prefiks `test_f<N>`, dan tiap tes harus bisa lulus **terlepas dari fakta lain**. Contoh: tes F2–F5 di `metric-glossary` membaca peta definisi dari bentuk response apa pun, dan hanya F1 yang memeriksa bentuknya.
 - Repo awal harus gagal di semua tes tersembunyi.
+- Ambil fungsi yang diuji **di luar** `assertRaises`. Kalau tidak, repo awal yang belum punya fungsinya ikut "lulus" karena `AttributeError`.
+- Fakta yang mempertahankan perilaku lama (mis. "tool_result tetap diambil") diuji bersama perubahan yang bisa merusaknya, supaya repo awal tetap gagal.
 
 ## Membuat transkrip
 

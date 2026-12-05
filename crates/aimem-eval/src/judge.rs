@@ -37,26 +37,58 @@ pub struct Judgement {
     pub usage: RunUsage,
 }
 
-/// Runs the judge prompt in an empty dir and returns its JSON reply.
-/// Retries once when the reply holds no JSON object (seen in the pilot:
-/// an occasional empty `result`); cost is summed over both attempts.
+/// A failed judgement, with the cost of the attempts that did run.
+#[derive(Debug)]
+pub struct JudgeError {
+    pub message: String,
+    pub cost_usd: Option<f64>,
+}
+
+/// Checks a judge reply's shape before it is scored.
+pub type Validate<'a> = &'a dyn Fn(&Value) -> Result<(), String>;
+
+enum Attempt {
+    Ok(Judgement),
+    /// The judge ran but its reply was empty or malformed: worth a retry
+    /// (seen in the pilot: an occasional empty `result`).
+    BadReply(String, Option<f64>),
+    /// Did not start, timed out, exited non-zero or reported an error.
+    Failed(String, Option<f64>),
+}
+
+fn add(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a + b),
+        (a, b) => a.or(b),
+    }
+}
+
+/// Runs the judge prompt in an empty dir and returns its JSON reply once
+/// `validate` accepts it. Retries once on an empty or malformed reply,
+/// never on a failed process. Each attempt keeps its raw output under
+/// `workdir/attempt-<n>/`; cost is summed over attempts, also on failure.
 pub fn judge(
     exec: &dyn Exec,
     prompt: &str,
     model: &str,
     workdir: &Path,
-) -> Result<Judgement, String> {
-    match judge_once(exec, prompt, model, workdir) {
-        Ok(j) => Ok(j),
-        Err((e, first_cost)) => {
-            let mut j = judge_once(exec, prompt, model, workdir)
-                .map_err(|(e2, _)| format!("{e}; retry: {e2}"))?;
-            j.usage.cost_usd = match (j.usage.cost_usd, first_cost) {
-                (Some(a), Some(b)) => Some(a + b),
-                (a, b) => a.or(b),
-            };
+    validate: Validate<'_>,
+) -> Result<Judgement, JudgeError> {
+    let first = judge_once(exec, prompt, model, &workdir.join("attempt-1"), validate);
+    let (e1, cost1) = match first {
+        Attempt::Ok(j) => return Ok(j),
+        Attempt::Failed(message, cost_usd) => return Err(JudgeError { message, cost_usd }),
+        Attempt::BadReply(e, c) => (e, c),
+    };
+    match judge_once(exec, prompt, model, &workdir.join("attempt-2"), validate) {
+        Attempt::Ok(mut j) => {
+            j.usage.cost_usd = add(j.usage.cost_usd, cost1);
             Ok(j)
         }
+        Attempt::BadReply(e2, c2) | Attempt::Failed(e2, c2) => Err(JudgeError {
+            message: format!("{e1}; retry: {e2}"),
+            cost_usd: add(cost1, c2),
+        }),
     }
 }
 
@@ -64,8 +96,12 @@ fn judge_once(
     exec: &dyn Exec,
     prompt: &str,
     model: &str,
-    workdir: &Path,
-) -> Result<Judgement, (String, Option<f64>)> {
+    dir: &Path,
+    validate: Validate<'_>,
+) -> Attempt {
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        return Attempt::Failed(format!("judge dir: {e}"), None);
+    }
     let cmd = claude::command(&HeadlessSpec {
         prompt: prompt.to_owned(),
         model: Some(model.to_owned()),
@@ -73,39 +109,47 @@ fn judge_once(
         hook_timeout_secs: 2,
         reasoning_effort: None,
     });
-    let out = exec
-        .run(&ProcSpec {
-            program: cmd.program,
-            args: cmd.args,
-            cwd: workdir.to_path_buf(),
-            env: vec![("AIMEM_INTERNAL".into(), "1".into())],
-            timeout: Duration::from_secs(300),
-        })
-        .map_err(|e| (format!("judge did not start: {e}"), None))?;
-    let _ = std::fs::write(workdir.join("stdout.json"), &out.stdout);
-    let usage = claude::parse_output(&out.stdout).ok_or_else(|| {
-        (
-            format!(
-                "judge output unreadable (exit {:?}): {}",
-                out.code,
-                out.stderr.chars().take(300).collect::<String>()
-            ),
-            None,
-        )
-    })?;
+    let out = match exec.run(&ProcSpec {
+        program: cmd.program,
+        args: cmd.args,
+        cwd: dir.to_path_buf(),
+        env: vec![("AIMEM_INTERNAL".into(), "1".into())],
+        timeout: Duration::from_secs(300),
+    }) {
+        Ok(o) => o,
+        Err(e) => return Attempt::Failed(format!("judge did not start: {e}"), None),
+    };
+    let _ = std::fs::write(dir.join("stdout.json"), &out.stdout);
+    let _ = std::fs::write(dir.join("stderr.txt"), &out.stderr);
+    let usage = claude::parse_output(&out.stdout);
+    let cost = usage.as_ref().and_then(|u| u.cost_usd);
+    if out.timed_out {
+        return Attempt::Failed("judge timed out".into(), cost);
+    }
+    if out.code != Some(0) {
+        return Attempt::Failed(format!("judge exited with {:?}", out.code), cost);
+    }
+    let Some(usage) = usage else {
+        return Attempt::Failed("judge output unreadable".into(), cost);
+    };
+    if usage.is_error {
+        return Attempt::Failed("judge reported an error".into(), cost);
+    }
     let text = usage.final_text.clone().unwrap_or_default();
-    let _ = std::fs::write(workdir.join("reply.txt"), &text);
-    let value = first_json_object(&text).ok_or_else(|| {
-        (
+    let _ = std::fs::write(dir.join("reply.txt"), &text);
+    let Some(value) = first_json_object(&text) else {
+        return Attempt::BadReply(
             format!(
-                "judge reply has no JSON object (is_error={}): {:?}",
-                usage.is_error,
+                "judge reply has no JSON object: {:?}",
                 text.chars().take(200).collect::<String>()
             ),
-            usage.cost_usd,
-        )
-    })?;
-    Ok(Judgement { value, usage })
+            cost,
+        );
+    };
+    if let Err(e) = validate(&value) {
+        return Attempt::BadReply(format!("judge reply malformed: {e}"), cost);
+    }
+    Attempt::Ok(Judgement { value, usage })
 }
 
 #[cfg(test)]
@@ -114,19 +158,20 @@ mod tests {
     use crate::exec::ProcOutput;
     use std::cell::Cell;
 
-    /// First reply empty, second has JSON.
-    struct Flaky(Cell<u32>);
+    /// Replies in order; `code` applies to every call.
+    struct Scripted {
+        calls: Cell<u32>,
+        replies: Vec<&'static str>,
+        code: Option<i32>,
+    }
 
-    impl Exec for Flaky {
+    impl Exec for Scripted {
         fn run(&self, _: &ProcSpec) -> std::io::Result<ProcOutput> {
-            self.0.set(self.0.get() + 1);
-            let result = if self.0.get() == 1 {
-                ""
-            } else {
-                "{\"ok\": true}"
-            };
+            let i = self.calls.get() as usize;
+            self.calls.set(self.calls.get() + 1);
+            let result = self.replies[i.min(self.replies.len() - 1)];
             Ok(ProcOutput {
-                code: Some(0),
+                code: self.code,
                 stdout: serde_json::json!({"type": "result", "is_error": false,
                     "total_cost_usd": 0.01, "result": result, "usage": {}})
                 .to_string(),
@@ -135,15 +180,57 @@ mod tests {
         }
     }
 
+    fn scripted(replies: Vec<&'static str>, code: Option<i32>) -> Scripted {
+        Scripted {
+            calls: Cell::new(0),
+            replies,
+            code,
+        }
+    }
+
+    fn needs_ok(v: &Value) -> Result<(), String> {
+        v["ok"].as_bool().map(|_| ()).ok_or_else(|| "no ok".into())
+    }
+
+    fn tmp(name: &str) -> std::path::PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("aimem-eval-judge-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
     #[test]
-    fn retries_once_on_empty_reply() {
-        let dir = std::env::temp_dir().join(format!("aimem-eval-judge-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let fake = Flaky(Cell::new(0));
-        let j = judge(&fake, "p", "m", &dir).unwrap();
+    fn retries_once_on_empty_reply_and_keeps_both_attempts() {
+        let dir = tmp("retry");
+        let fake = scripted(vec!["", "{\"ok\": true}"], Some(0));
+        let j = judge(&fake, "p", "m", &dir, &needs_ok).unwrap();
         assert_eq!(j.value["ok"], true);
-        assert_eq!(fake.0.get(), 2);
+        assert_eq!(fake.calls.get(), 2);
         assert!((j.usage.cost_usd.unwrap() - 0.02).abs() < 1e-9);
+        assert!(dir.join("attempt-1/stdout.json").is_file());
+        assert!(dir.join("attempt-2/reply.txt").is_file());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn malformed_twice_fails_with_summed_cost() {
+        let dir = tmp("malformed");
+        let fake = scripted(vec!["{}"], Some(0));
+        let e = judge(&fake, "p", "m", &dir, &needs_ok).err().unwrap();
+        assert_eq!(fake.calls.get(), 2);
+        assert!(e.message.contains("malformed"), "{}", e.message);
+        assert!((e.cost_usd.unwrap() - 0.02).abs() < 1e-9);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn failed_process_is_not_retried_or_scored() {
+        let dir = tmp("exit");
+        let fake = scripted(vec!["{\"ok\": true}"], Some(1));
+        let e = judge(&fake, "p", "m", &dir, &needs_ok).err().unwrap();
+        assert_eq!(fake.calls.get(), 1);
+        assert!(e.message.contains("exited"), "{}", e.message);
+        assert_eq!(e.cost_usd, Some(0.01));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

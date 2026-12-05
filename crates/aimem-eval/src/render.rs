@@ -5,7 +5,6 @@ use crate::case::Case;
 use aimem_adapters::claude_code;
 use aimem_adapters::delta::Cursor;
 use aimem_schema::{Role, SessionEvent};
-use serde_json::json;
 use std::io;
 
 /// All events of the case transcripts, read with the product adapter.
@@ -70,13 +69,9 @@ pub fn oracle_block(case: &Case) -> String {
     s
 }
 
-/// What the oracle `SessionStart` hook prints (D53: JSON additionalContext).
+/// What the oracle `SessionStart` hook prints (envelope from the adapter).
 pub fn oracle_hook_output(case: &Case) -> String {
-    json!({"hookSpecificOutput": {
-        "hookEventName": "SessionStart",
-        "additionalContext": oracle_block(case),
-    }})
-    .to_string()
+    aimem_adapters::headless::session_start_context(&oracle_block(case))
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 {
   "id": "metric-glossary",
-  "version": 1,
+  "version": 2,
   "frozen": "2026-12-05",
   "kind": "code",
   "origin": "Synthetic rewrite of a private backend handoff about metric definition tooltips in an agency dashboard. Names, metrics and text changed.",

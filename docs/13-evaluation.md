@@ -166,4 +166,14 @@ Ekstrapolasi ke sesi nyata (dihitung lokal dari ukuran sesi sumber: teks percaka
 - Transkrip sintetis pilot terlalu pendek (3–4,5 rb karakter) dan terlalu mudah bagi ekstraktor. Set penuh butuh sesi lebih panjang dan berisik, termasuk keluaran tool.
 - Satu tes per fakta, dan tiap tes harus bisa lulus terlepas dari fakta lain. Di pilot, tes F2–F4 `metric-glossary` gagal hanya karena bentuk response F1.
 - Rumusan fakta harus tanpa tafsir ganda. Uji dengan `oracle`: kegagalan di `oracle` berarti label atau tes yang salah.
-- Judge kadang membalas kosong. Harness menyimpan balasan mentah dan mengulang sekali.
+- Judge kadang membalas kosong. Harness menyimpan balasan mentah per percobaan dan mengulang sekali, hanya bila balasannya kosong atau bentuknya salah. Judge yang gagal (timeout, exit bukan 0) tidak diulang dan tidak dinilai.
+
+**Perbaikan setelah pilot (review PR #129).** Tabel di atas memakai harness dan tes versi pilot. Sesudahnya:
+- Run yang timeout, exit bukan 0, atau melaporkan error ditandai **tidak valid** dan tidak pernah dihitung lulus. Fakta dan skornya tetap dicatat sebagai diagnostik.
+- Kasus kode lulus hanya bila setiap fakta di `fact_map` terbukti. Tes yang dilewati atau tidak ditemukan tidak dihitung lulus.
+- Recall dihitung hanya bila judge menunjuk catatan pendukung yang ada (`by`).
+- Codex mendapat home baru per run dengan salinan login privat (0600) yang dihapus setelah run, bukan symlink ke login asli.
+- `metric-glossary` v2: tes F4 memeriksa keempat slug publik secara terpisah dari F2, dan F5 memakai slug tak dikenal yang lain.
+- `chatlog-skip-rules` v2: rumusan F4 diperjelas, dan F3/F4 diuji untuk kedua flag.
+
+Dicek ulang secara lokal pada keluaran pilot yang tersimpan (tanpa menjalankan agent): hasil `oracle` sama, kecuali chatlog F4 Claude yang memang gagal. Hasil `off` belum diulang.

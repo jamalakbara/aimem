@@ -2,6 +2,41 @@
 
 use crate::headless::{HeadlessCommand, HeadlessSpec, RunUsage};
 use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+/// Layout of an isolated home for one Codex eval run. With `HOME` and
+/// `CODEX_HOME` pointing here Codex loads no user plugins, skills, MCP
+/// servers, memories or session history, and an agent that looks under
+/// `~/.codex` finds nothing (the pilot saw a memory-off run search the
+/// real history). Pure: the harness creates the dirs and copies the login.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Isolation {
+    /// Directory to create (mode 0700) before the run.
+    pub codex_home: PathBuf,
+    /// Login file to copy in (mode 0600) from the user's Codex home, and
+    /// remove after the run.
+    pub auth_file: PathBuf,
+    /// Environment for the agent process.
+    pub env: Vec<(String, String)>,
+}
+
+/// The login file inside a Codex home.
+pub const AUTH_FILE: &str = "auth.json";
+
+pub fn isolation(root: &Path) -> Isolation {
+    let codex_home = root.join(".codex");
+    Isolation {
+        auth_file: codex_home.join(AUTH_FILE),
+        env: vec![
+            ("HOME".into(), root.to_string_lossy().into_owned()),
+            (
+                "CODEX_HOME".into(),
+                codex_home.to_string_lossy().into_owned(),
+            ),
+        ],
+        codex_home,
+    }
+}
 
 pub fn command(spec: &HeadlessSpec) -> HeadlessCommand {
     let mut args: Vec<String> = [

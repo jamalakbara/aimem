@@ -14,13 +14,25 @@ pub struct OpenAiCompat {
 }
 
 impl OpenAiCompat {
-    pub fn new(base_url: &str, api_key: &str, model: &str, timeout: Duration) -> Self {
-        Self {
-            base_url: base_url.trim_end_matches('/').to_owned(),
+    /// Fails unless `base_url` is `https://`: the key goes in a header.
+    pub fn new(
+        base_url: &str,
+        api_key: &str,
+        model: &str,
+        timeout: Duration,
+    ) -> Result<Self, ProviderError> {
+        let base_url = base_url.trim().trim_end_matches('/');
+        if !base_url.starts_with("https://") || base_url.len() <= "https://".len() {
+            return Err(ProviderError::Transport(
+                "base URL must start with https://".into(),
+            ));
+        }
+        Ok(Self {
+            base_url: base_url.to_owned(),
             api_key: api_key.trim().to_owned(),
             model: model.trim().to_owned(),
             agent: ureq::AgentBuilder::new().timeout(timeout).build(),
-        }
+        })
     }
 }
 
@@ -43,7 +55,9 @@ impl ChatProvider for OpenAiCompat {
                     message: error_message(&text),
                 });
             }
-            Err(e) => return Err(ProviderError::Transport(e.to_string())),
+            Err(ureq::Error::Transport(t)) => {
+                return Err(ProviderError::Transport(t.kind().to_string()));
+            }
         };
         parse_response(&value)
     }
@@ -92,12 +106,23 @@ pub(crate) fn parse_response(v: &Value) -> Result<Completion, ProviderError> {
     })
 }
 
-/// The provider's error message, never the request (which holds the key).
+/// Only the provider's error `code` and `type`, cut to a safe charset.
+/// Never the free-text message or raw body: a provider or proxy may echo
+/// the request, the prompt or the key there, and errors end up in logs.
 fn error_message(body: &str) -> String {
-    serde_json::from_str::<Value>(body)
-        .ok()
-        .and_then(|v| v["error"]["message"].as_str().map(str::to_owned))
-        .unwrap_or_else(|| body.chars().take(200).collect())
+    let v = serde_json::from_str::<Value>(body).unwrap_or(Value::Null);
+    let field = |k: &str| {
+        v["error"][k].as_str().map(|s| {
+            s.chars()
+                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+                .take(64)
+                .collect::<String>()
+        })
+    };
+    match (field("code"), field("type")) {
+        (None, None) => "no error code".into(),
+        (c, t) => [c, t].into_iter().flatten().collect::<Vec<_>>().join("/"),
+    }
 }
 
 #[cfg(test)]
@@ -167,12 +192,26 @@ mod tests {
     }
 
     #[test]
-    fn error_message_prefers_provider_message() {
+    fn error_never_echoes_message_or_body() {
+        let echo = r#"{"error":{"message":"Incorrect key sk-dummy123 for prompt SECRET",
+            "type":"invalid_request_error","code":"invalid_api_key"}}"#;
+        let m = error_message(echo);
+        assert_eq!(m, "invalid_api_key/invalid_request_error");
+        assert!(!m.contains("sk-dummy") && !m.contains("SECRET"));
         assert_eq!(
-            error_message(r#"{"error":{"message":"bad key"}}"#),
-            "bad key"
+            error_message("Bearer sk-dummy123 rejected"),
+            "no error code"
         );
-        assert_eq!(error_message("plain"), "plain");
+        let weird = r#"{"error":{"code":"x Bearer sk-dummy"}}"#;
+        assert!(!error_message(weird).contains(' '));
+    }
+
+    #[test]
+    fn requires_https() {
+        let t = Duration::from_secs(1);
+        assert!(OpenAiCompat::new("http://api.example.test/v1", "k", "m", t).is_err());
+        assert!(OpenAiCompat::new("https://", "k", "m", t).is_err());
+        assert!(OpenAiCompat::new("https://api.example.test/v1/", "k", "m", t).is_ok());
     }
 
     #[test]
