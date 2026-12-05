@@ -45,7 +45,10 @@ pub struct ToolInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Locator {
     /// Byte offset of the start of the source line in the transcript file.
-    pub byte_offset: u64,
+    /// Absent for events that come only from hook input (no transcript
+    /// position yet); never fabricated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub byte_offset: Option<u64>,
     /// Index of the content block within that line (0 when not applicable).
     pub block: u32,
     /// The agent's id for the source entry, when present.
@@ -90,7 +93,7 @@ mod tests {
                 error: false,
             }),
             locator: Locator {
-                byte_offset: 7,
+                byte_offset: Some(7),
                 block: 1,
                 entry_id: None,
             },

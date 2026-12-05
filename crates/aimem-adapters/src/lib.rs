@@ -4,4 +4,4 @@
 pub mod claude_code;
 pub mod delta;
 
-pub use delta::{Delta, DeltaStats};
+pub use delta::{Cursor, Delta, DeltaStats, FileId, FsSource, TranscriptSource};

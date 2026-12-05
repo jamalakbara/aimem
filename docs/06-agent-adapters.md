@@ -24,7 +24,7 @@ Satu adapter per agent. Hanya adapter yang boleh mengetahui format agent.
 
 `SessionEvent`: `{session_id, agent, ts?, role: user|assistant|tool|system, text, tool?: {name?, call_id?, args_summary?, error}, locator}`. Definisi kontrak di 03 §12.
 
-`readDelta` mengembalikan event, kursor berikutnya (offset byte setelah baris utuh terakhir; baris yang belum selesai ditulis ditinggal), tanda `reset` (file lebih pendek dari kursor, baca ulang dari 0), dan statistik yang dilewati (baris rusak, tipe tak dikenal, blok tak dikenal, thinking, sidechain). Satu panggilan membaca paling banyak 8 MiB.
+`readDelta` mengembalikan event, kursor berikutnya, tanda `reset`, dan statistik yang dilewati (baris rusak, terlalu besar, tipe/blok tak dikenal, thinking, sidechain, teks buatan alat). Satu panggilan membaca paling banyak 8 MiB. **Kursor** (disimpan lokal oleh pemanggil) berisi offset byte setelah baris utuh terakhir (baris yang belum selesai ditulis ditinggal), status *membuang sampai `\n`* untuk baris yang lebih besar dari batas baca (dihitung sekali, sisanya tidak pernah diurai ulang), identitas file (device + inode), dan sidik jari FNV-1a 64 byte terakhir sebelum offset. Bila file lebih pendek, identitasnya berubah, atau sidik jari tidak cocok (diganti atau ditulis ulang), pembacaan diulang dari 0 dan `reset` diset; event yang terulang dibuang dedupe `turn_key` (03 §6). Akses file lewat trait `TranscriptSource` agar dapat diuji tanpa disk.
 
 ## 3. Claude Code
 | Aspek | Yang diketahui |
@@ -49,8 +49,11 @@ Hook yang dipakai: `SessionStart`, `UserPromptSubmit`, `PreCompact`, `Stop`, `Se
 | `assistant`, blok `tool_use` | `role = tool`: `name`, `call_id`, `args_summary` |
 | Blok `thinking`/`redacted_thinking` | Dilewati, dihitung (jumlah dan karakter) |
 | Baris `isSidechain: true`; folder `subagents/` tidak dibaca | Dilewati, dihitung |
+| Baris `isMeta` atau `isCompactSummary` (teks ditulis Claude Code, bukan manusia) | Teksnya dilewati dan dihitung; `tool_result` di baris itu tetap diambil |
 | Tipe baris lain yang dikenal (`system`, `attachment`, `api-request*`, dll.) | Dilewati, dihitung per tipe |
 | Tipe baris atau blok tak dikenal | Dilewati, dihitung terpisah (tanda format berubah, untuk `doctor`) |
+
+Teks pengguna yang dibungkus tag buatan alat tanpa bendera (mis. keluaran perintah lokal) belum dibedakan di sini; itu tugas penyaringan 04 §2.
 
 Fixture sintetis dan keluaran yang diharapkan (JSON, netral bahasa) ada di `fixtures/adapters/claude_code/2.1.335/`.
 

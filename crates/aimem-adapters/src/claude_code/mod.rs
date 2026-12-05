@@ -12,27 +12,30 @@
 //! - `assistant` `text` blocks → `role = assistant`;
 //! - `assistant` `tool_use` blocks → `role = tool` (`name`, `call_id`, `args_summary`);
 //! - `thinking` blocks and sidechain (subagent) lines are skipped and counted;
+//! - text of lines flagged `isMeta` or `isCompactSummary` is written by
+//!   Claude Code, not a person: not emitted (it must never count as user
+//!   evidence, D20), counted; tool results on such lines are kept;
 //! - every other line type carries no conversation and is skipped and counted
 //!   (notably `api-request-blob`, which repeats messages already present).
 //!
 //! The reader does not filter content: removing `<aimem-memory>` blocks,
 //! tool-output levels, and secret scanning happen later (docs/04 §2).
 
-use crate::delta::{Delta, DeltaStats, bump};
+use crate::delta::{self, Cursor, Delta, DeltaStats, FsSource, TranscriptSource, bump};
 use aimem_schema::{Agent, Locator, Role, SessionEvent, ToolInfo};
 use serde_json::{Map, Value};
-use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io;
 use std::path::Path;
 
 /// Most bytes read per call, to keep a hook inside its time budget
 /// (docs/11 §1). The rest is read on the next call.
 pub const MAX_DELTA_BYTES: u64 = 8 * 1024 * 1024;
 
-/// Longest `args_summary`, in characters (before the ellipsis).
+/// Longest `args_summary`, in characters (ellipsis included).
 pub const ARGS_SUMMARY_CHARS: usize = 200;
 
-/// Longest single string value inside `args_summary`, so one long argument
+/// Longest single string value inside `args_summary` (ellipsis included),
+/// so one long argument
 /// (e.g. file content) cannot push out short ones such as paths.
 pub const ARGS_VALUE_CHARS: usize = 60;
 
@@ -58,66 +61,27 @@ const IGNORED_TYPES: &[&str] = &[
     "cost-state",
 ];
 
-/// Reads the delta of `path` starting at `cursor` (at most
-/// [`MAX_DELTA_BYTES`]). A cursor past the end of the file means it was
-/// truncated or rewritten: reading restarts at 0 and `reset` is set.
-pub fn read_delta(path: &Path, cursor: u64) -> io::Result<Delta> {
-    read_delta_limited(path, cursor, MAX_DELTA_BYTES)
+/// Reads the next delta of the transcript at `path` (at most
+/// [`MAX_DELTA_BYTES`]). Pass `Cursor::default()` the first time and the
+/// returned `delta.cursor` afterwards.
+pub fn read_delta(path: &Path, cursor: &Cursor) -> io::Result<Delta> {
+    read_delta_from(&mut FsSource::open(path)?, cursor, MAX_DELTA_BYTES)
 }
 
-/// [`read_delta`] with an explicit read limit (for tests).
-pub fn read_delta_limited(path: &Path, cursor: u64, limit: u64) -> io::Result<Delta> {
-    let mut file = File::open(path)?;
-    let len = file.metadata()?.len();
-    let (start, reset) = if cursor > len {
-        (0, true)
-    } else {
-        (cursor, false)
-    };
-    file.seek(SeekFrom::Start(start))?;
-    let mut buf = Vec::new();
-    file.take(limit).read_to_end(&mut buf)?;
-    let full = (buf.len() as u64) == limit && start + limit < len;
-    let mut delta = parse_delta(&buf, start, full);
-    delta.reset = reset;
-    Ok(delta)
+/// [`read_delta`] over any source and read limit.
+pub fn read_delta_from<S: TranscriptSource>(
+    src: &mut S,
+    cursor: &Cursor,
+    limit: u64,
+) -> io::Result<Delta> {
+    delta::read_delta_from(src, cursor, limit, parse_line)
 }
 
-/// Parses the complete lines in `bytes`, which start at `base_offset` in the
-/// file. A trailing line without `\n` is left for the next call, unless
-/// `limit_reached` is set and no line ended at all: then the bytes are
-/// skipped as one oversized line so reading can never get stuck.
-pub fn parse_delta(bytes: &[u8], base_offset: u64, limit_reached: bool) -> Delta {
-    let mut delta = Delta {
-        cursor: base_offset,
-        ..Delta::default()
-    };
-    let Some(last_nl) = bytes.iter().rposition(|&b| b == b'\n') else {
-        if limit_reached && !bytes.is_empty() {
-            delta.stats.oversized += 1;
-            delta.cursor = base_offset + bytes.len() as u64;
-        }
-        return delta;
-    };
-    let complete = &bytes[..=last_nl];
-    let mut offset = 0usize;
-    for raw in complete.split_inclusive(|&b| b == b'\n') {
-        let line_offset = base_offset + offset as u64;
-        offset += raw.len();
-        let line = trim_line_end(raw);
-        if line.iter().all(u8::is_ascii_whitespace) {
-            continue;
-        }
-        delta.stats.lines += 1;
-        parse_line(line, line_offset, &mut delta.events, &mut delta.stats);
-    }
-    delta.cursor = base_offset + complete.len() as u64;
-    delta
-}
-
-fn trim_line_end(raw: &[u8]) -> &[u8] {
-    let raw = raw.strip_suffix(b"\n").unwrap_or(raw);
-    raw.strip_suffix(b"\r").unwrap_or(raw)
+/// Parses the complete lines of `bytes`, which start at `cursor.offset` in
+/// the file (pure; no I/O). See [`crate::delta`] for the partial and
+/// oversized line rules.
+pub fn parse_delta(bytes: &[u8], cursor: &Cursor, limit_reached: bool) -> Delta {
+    delta::scan(bytes, cursor, limit_reached, parse_line)
 }
 
 fn parse_line(line: &[u8], offset: u64, out: &mut Vec<SessionEvent>, stats: &mut DeltaStats) {
@@ -145,13 +109,21 @@ fn parse_line(line: &[u8], offset: u64, out: &mut Vec<SessionEvent>, stats: &mut
         stats.malformed += 1;
         return;
     };
+    let generated = ["isMeta", "isCompactSummary"]
+        .iter()
+        .any(|f| entry.get(*f).and_then(Value::as_bool) == Some(true));
+    if generated {
+        stats.skipped_generated += 1;
+    }
     let base = Base {
+        generated,
         session_id,
         ts: entry.get("timestamp").and_then(Value::as_str),
         entry_id: entry.get("uuid").and_then(Value::as_str),
         offset,
     };
     match message.get("content") {
+        Some(Value::String(_)) if base.generated => {}
         Some(Value::String(text)) if kind == "user" => {
             out.push(base.event(0, Role::User, text.clone(), None));
         }
@@ -168,6 +140,8 @@ fn parse_line(line: &[u8], offset: u64, out: &mut Vec<SessionEvent>, stats: &mut
 }
 
 struct Base<'a> {
+    /// Text on this line was generated by the agent tool, not a person.
+    generated: bool,
     session_id: &'a str,
     ts: Option<&'a str>,
     entry_id: Option<&'a str>,
@@ -184,7 +158,7 @@ impl Base<'_> {
             text,
             tool,
             locator: Locator {
-                byte_offset: self.offset,
+                byte_offset: Some(self.offset),
                 block,
                 entry_id: self.entry_id.map(str::to_owned),
             },
@@ -205,6 +179,7 @@ fn parse_block(
     };
     let btype = b.get("type").and_then(Value::as_str).unwrap_or("<missing>");
     match (kind, btype) {
+        (_, "text") if base.generated => {}
         (_, "text") => {
             let role = if kind == "user" {
                 Role::User
@@ -278,7 +253,8 @@ fn result_text(content: Option<&Value>, stats: &mut DeltaStats) -> String {
 }
 
 /// Compact JSON of the call arguments: each string value cut to
-/// [`ARGS_VALUE_CHARS`], the whole cut to [`ARGS_SUMMARY_CHARS`] characters.
+/// [`ARGS_VALUE_CHARS`], the whole cut to [`ARGS_SUMMARY_CHARS`] characters
+/// (ellipsis included).
 /// Keys are sorted, so the summary is deterministic.
 pub fn args_summary(input: &Value) -> String {
     let json = serde_json::to_string(&shorten_strings(input)).unwrap_or_default();
@@ -298,11 +274,16 @@ fn shorten_strings(v: &Value) -> Value {
     }
 }
 
+/// Cuts `s` to at most `max` characters, the ellipsis included.
 fn truncate_chars(s: &str, max: usize) -> String {
-    match s.char_indices().nth(max) {
-        Some((cut, _)) => format!("{}…", &s[..cut]),
-        None => s.to_owned(),
+    if s.chars().count() <= max {
+        return s.to_owned();
     }
+    let cut = s
+        .char_indices()
+        .nth(max.saturating_sub(1))
+        .map_or(s.len(), |(i, _)| i);
+    format!("{}…", &s[..cut])
 }
 
 #[cfg(test)]

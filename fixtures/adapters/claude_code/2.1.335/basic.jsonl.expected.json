@@ -102,8 +102,7 @@
       }
     }
   ],
-  "cursor": 5298,
-  "reset": false,
+  "next_offset": 5298,
   "stats": {
     "lines": 12,
     "malformed": 0,
@@ -118,6 +117,7 @@
     "unknown_blocks": {},
     "skipped_thinking_blocks": 1,
     "skipped_thinking_chars": 41,
-    "skipped_sidechain": 0
+    "skipped_sidechain": 0,
+    "skipped_generated": 0
   }
 }

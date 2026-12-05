@@ -45,7 +45,7 @@
       "tool": {
         "name": "Write",
         "call_id": "toolu_0003",
-        "args_summary": "{\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\",\"file_path\":\"/work/example/notes.md\"}"
+        "args_summary": "{\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\",\"file_path\":\"/work/example/notes.md\"}"
       },
       "locator": {
         "byte_offset": 2388,
@@ -67,12 +67,26 @@
         "block": 0,
         "entry_id": "00000000-0000-4000-9000-000000000016"
       }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:22.000Z",
+      "role": "tool",
+      "text": "ok",
+      "tool": {
+        "call_id": "toolu_0004"
+      },
+      "locator": {
+        "byte_offset": 5282,
+        "block": 1,
+        "entry_id": "00000000-0000-4000-9000-000000000022"
+      }
     }
   ],
-  "cursor": 4343,
-  "reset": false,
+  "next_offset": 5765,
   "stats": {
-    "lines": 12,
+    "lines": 15,
     "malformed": 5,
     "oversized": 0,
     "ignored_types": {},
@@ -86,6 +100,7 @@
     },
     "skipped_thinking_blocks": 1,
     "skipped_thinking_chars": 0,
-    "skipped_sidechain": 1
+    "skipped_sidechain": 1,
+    "skipped_generated": 3
   }
 }

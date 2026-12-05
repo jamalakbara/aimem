@@ -187,11 +187,11 @@ Unit ternormalisasi yang dibaca adapter dari transkrip atau masukan hook (06 §2
 | `session_id` | text | ID sesi dari agent |
 | `agent` | enum | `claude-code` \| `codex` (sama dengan `session.agent`, §4) |
 | `ts?` | text | Waktu dari agent (RFC 3339), bila ada |
-| `role` | enum | `user` \| `assistant` \| `tool` \| `system` |
+| `role` | enum | `user` \| `assistant` \| `tool` \| `system`. `user` hanya untuk teks yang ditulis manusia; teks buatan alat agent (catatan meta, ringkasan compaction) tidak pernah menjadi `user` (D20, D52) |
 | `text` | text | Isi apa adanya (belum disaring). Kosong untuk pemanggilan tool |
 | `tool?` | objek | Hanya untuk `role = tool`, lihat di bawah |
-| `locator` | objek | `byte_offset` (awal baris sumber di file), `block` (indeks blok dalam baris), `entry_id?` (ID entri dari agent). Dipakai `evidence.locator` (§3) |
+| `locator` | objek | `byte_offset?` (awal baris sumber di file; **kosong** untuk event yang hanya berasal dari masukan hook, tidak pernah dikarang), `block` (indeks blok dalam baris), `entry_id?` (ID entri dari agent). Dipakai `evidence.locator` (§3) |
 
-`tool`: `name?` (ada pada pemanggilan; kosong pada hasil), `call_id?` (ID dari agent yang memasangkan pemanggilan dengan hasilnya), `args_summary?` (argumen JSON ringkas: tiap string ≤ 60 karakter, total ≤ 200 karakter, kunci terurut), `error` (hasil melaporkan galat; tidak diserialisasi bila `false`).
+`tool`: `name?` (ada pada pemanggilan; kosong pada hasil), `call_id?` (ID dari agent yang memasangkan pemanggilan dengan hasilnya), `args_summary?` (argumen JSON ringkas: tiap string ≤ 60 karakter, total ≤ 200 karakter, keduanya **termasuk** elipsis `…`, kunci terurut), `error` (hasil melaporkan galat; tidak diserialisasi bila `false`).
 
 Pemanggilan dan hasil tool adalah **dua event terpisah** yang dipasangkan lewat `call_id`, karena keduanya bisa jatuh di delta berbeda (D52).
