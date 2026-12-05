@@ -63,7 +63,7 @@ crates/
   aimem-server/     API hosted, worker ekstraksi, job lifecycle (M5)
   aimem-eval/       Harness replay dan metrik
 tools/              Alat pengembangan, bukan produksi (mis. `hook-bench`)
-scripts/            Skrip CI (mis. `check-deps.sh`, aturan §3)
+scripts/            Skrip CI (mis. `check-deps.sh`, aturan §3) dan pemeriksaan manual (`hook-probe/`, 06 §5.1)
 fixtures/           Fixture SINTETIS (adapter, eval, vektor uji kontrak); tanpa data nyata
 docs/
 ```

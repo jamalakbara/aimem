@@ -6,3 +6,4 @@ dist/
 
 # Rust
 /target/
+__pycache__/
