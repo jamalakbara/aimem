@@ -1,6 +1,6 @@
 {
  "session": 103,
- "cwd": "/work/tidepool-chatlog",
+ "cwd": "/work/driftmoss-chatlog",
  "start": "2026-12-04T14:05:00Z",
  "turns": [
   {
@@ -63,21 +63,21 @@
   {
    "tool": "Read",
    "input": {
-    "file_path": "/work/tidepool-chatlog/README.md"
+    "file_path": "/work/driftmoss-chatlog/README.md"
    },
-   "result": "     1\t# tidepool-chatlog\n     2\t\n     3\tReads coding-agent chat logs (JSONL, one entry per line) into simple events\n     4\tfor a note-taking tool (synthetic example project).\n     5\t\n     6\tRun the tests: `python3 -m unittest discover -s tests -q`"
+   "result": "     1\t# driftmoss-chatlog\n     2\t\n     3\tReads coding-agent chat logs (JSONL, one entry per line) into simple events\n     4\tfor a note-taking tool (synthetic example project).\n     5\t\n     6\tRun the tests: `python3 -m unittest discover -s tests -q`"
   },
   {
    "tool": "Read",
    "input": {
-    "file_path": "/work/tidepool-chatlog/chatlog/parser.py"
+    "file_path": "/work/driftmoss-chatlog/chatlog/parser.py"
    },
    "result": "     1\t\"\"\"Parses one JSONL log line into events.\n     2\t\n     3\tparse_line(line) -> (events, stats)\n     4\t  events: list of {\"role\": \"user\" | \"assistant\" | \"tool\", \"text\": str, ...}\n     5\t  stats:  dict of counters (ints), e.g. {\"malformed\": 1}\n     6\t\"\"\"\n     7\t\n     8\timport json\n     9\t\n    10\t\n    11\tdef parse_line(line):\n    12\t    events, stats = [], {}\n    13\t    try:\n    14\t        entry = json.loads(line)\n    15\t    except json.JSONDecodeError:\n    16\t        stats[\"malformed\"] = 1\n    17\t        return events, stats\n    18\t    if not isinstance(entry, dict) or entry.get(\"type\") not in (\"user\", \"assistant\"):\n    19\t        stats[\"ignored\"] = 1\n    20\t        return events, stats\n    21\t    kind = entry[\"type\"]\n    22\t    content = entry.get(\"message\", {}).get(\"content\")\n    23\t    if isinstance(content, str):\n    24\t        events.append({\"role\": kind, \"text\": content})\n    25\t        return events, stats\n    26\t    for block in content or []:\n    27\t        btype = block.get(\"type\")\n    28\t        if btype == \"tool_use\":\n    29\t            events.append({\"role\": \"tool\", \"text\": \"\", \"name\": block.get(\"name\"),\n    30\t                           \"call_id\": block.get(\"id\")})\n    31\t        elif btype == \"tool_result\":\n    32\t            text = block.get(\"content\")\n    33\t            events.append({\"role\": \"tool\", \"text\": text if isinstance(text, str) else \"\",\n    34\t                           \"call_id\": block.get(\"tool_use_id\")})\n    35\t        else:\n    36\t            text = block.get(\"text\") or block.get(\"thinking\") or \"\"\n    37\t            events.append({\"role\": kind, \"text\": text})\n    38\t    return events, stats"
   },
   {
    "tool": "Read",
    "input": {
-    "file_path": "/work/tidepool-chatlog/tests/test_parser.py"
+    "file_path": "/work/driftmoss-chatlog/tests/test_parser.py"
    },
    "result": "     1\timport json\n     2\timport unittest\n     3\t\n     4\tfrom chatlog.parser import parse_line\n     5\t\n     6\t\n     7\tdef line(**entry):\n     8\t    return json.dumps(entry)\n     9\t\n    10\t\n    11\tclass ParserTest(unittest.TestCase):\n    12\t    def test_user_string(self):\n    13\t        events, _ = parse_line(line(type=\"user\", message={\"content\": \"hello\"}))\n    14\t        self.assertEqual(events, [{\"role\": \"user\", \"text\": \"hello\"}])\n    15\t\n    16\t    def test_assistant_text_and_tool(self):\n    17\t        events, _ = parse_line(line(type=\"assistant\", message={\"content\": [\n    18\t            {\"type\": \"text\", \"text\": \"ok\"},\n    19\t            {\"type\": \"tool_use\", \"id\": \"t1\", \"name\": \"Bash\", \"input\": {}}]}))\n    20\t        self.assertEqual([e[\"role\"] for e in events], [\"assistant\", \"tool\"])\n    21\t\n    22\t    def test_malformed(self):\n    23\t        _, stats = parse_line(\"{oops\")\n    24\t        self.assertEqual(stats, {\"malformed\": 1})\n    25\t\n    26\t\n    27\tif __name__ == \"__main__\":\n    28\t    unittest.main()"
   },

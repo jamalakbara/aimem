@@ -1,6 +1,6 @@
 {
   "session": 102,
-  "cwd": "/work/brightpost-performance",
+  "cwd": "/work/kestrelpine-performance",
   "start": "2026-11-13T10:40:00Z",
   "turns": [
     {
@@ -16,7 +16,7 @@
         "command": "git status && git log --stat -5",
         "description": "Show working tree status and recent commits"
       },
-      "result": "On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean\ncommit 4c1e9a0b7d2f53e8a61c90b4e7f2d18a3c5b6e09\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Wed Nov 11 16:02:47 2026 +0700\n\n    glossary: add shopee spend and gmv definitions\n\n perf/glossary.py | 4 ++++\n 1 file changed, 4 insertions(+)\n\ncommit 9b07d3e2a4c8f1650d2e7b9a3f41c8e0d6a2b5f7\nAuthor: Dev B <dev-b@brightpost.example.com>\nDate:   Sat Nov 7 10:31:12 2026 +0700\n\n    report data: attach definition from glossary to each slot\n\n    Admin report editor shows a \"?\" tooltip next to each metric. Text comes\n    from perf/glossary.py; empty entries are left out of the slot.\n\n perf/report_data.py | 11 +++++++++++\n perf/glossary.py    |  6 ++++--\n 2 files changed, 15 insertions(+), 2 deletions(-)\n\ncommit 2e5f8c1d9a0b4736e2c1f8d07a9b3e5c4d6f2a18\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Tue Nov 3 14:55:39 2026 +0700\n\n    glossary: static metric definitions per platform\n\n perf/glossary.py | 26 ++++++++++++++++++++++++++\n 1 file changed, 26 insertions(+)\n\ncommit 71d4a6b8e3c2f09d5a1e7b4c8f2d6a3e0b9c5d14\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Fri Oct 30 09:12:05 2026 +0700\n\n    api: overview handler with percentage change, 404 on unknown platform\n\n perf/api.py         | 27 +++++++++++++++++++++++++++\n tests/test_api.py   | 17 +++++++++++++++++\n 2 files changed, 44 insertions(+)\n\ncommit c3a90e5f1b7d2486a0e9c4b1d7f3a5e2c8b6d0f3\nAuthor: Dev A <dev-a@brightpost.example.com>\nDate:   Thu Oct 29 17:40:21 2026 +0700\n\n    initial skeleton\n\n README.md        | 6 ++++++\n perf/__init__.py | 0\n 2 files changed, 6 insertions(+)"
+      "result": "On branch main\nYour branch is up to date with 'origin/main'.\n\nnothing to commit, working tree clean\ncommit 4c1e9a0b7d2f53e8a61c90b4e7f2d18a3c5b6e09\nAuthor: Dev A <dev-a@kestrelpine.example.com>\nDate:   Wed Nov 11 16:02:47 2026 +0700\n\n    glossary: add shopee spend and gmv definitions\n\n perf/glossary.py | 4 ++++\n 1 file changed, 4 insertions(+)\n\ncommit 9b07d3e2a4c8f1650d2e7b9a3f41c8e0d6a2b5f7\nAuthor: Dev B <dev-b@kestrelpine.example.com>\nDate:   Sat Nov 7 10:31:12 2026 +0700\n\n    report data: attach definition from glossary to each slot\n\n    Admin report editor shows a \"?\" tooltip next to each metric. Text comes\n    from perf/glossary.py; empty entries are left out of the slot.\n\n perf/report_data.py | 11 +++++++++++\n perf/glossary.py    |  6 ++++--\n 2 files changed, 15 insertions(+), 2 deletions(-)\n\ncommit 2e5f8c1d9a0b4736e2c1f8d07a9b3e5c4d6f2a18\nAuthor: Dev A <dev-a@kestrelpine.example.com>\nDate:   Tue Nov 3 14:55:39 2026 +0700\n\n    glossary: static metric definitions per platform\n\n perf/glossary.py | 26 ++++++++++++++++++++++++++\n 1 file changed, 26 insertions(+)\n\ncommit 71d4a6b8e3c2f09d5a1e7b4c8f2d6a3e0b9c5d14\nAuthor: Dev A <dev-a@kestrelpine.example.com>\nDate:   Fri Oct 30 09:12:05 2026 +0700\n\n    api: overview handler with percentage change, 404 on unknown platform\n\n perf/api.py         | 27 +++++++++++++++++++++++++++\n tests/test_api.py   | 17 +++++++++++++++++\n 2 files changed, 44 insertions(+)\n\ncommit c3a90e5f1b7d2486a0e9c4b1d7f3a5e2c8b6d0f3\nAuthor: Dev A <dev-a@kestrelpine.example.com>\nDate:   Thu Oct 29 17:40:21 2026 +0700\n\n    initial skeleton\n\n README.md        | 6 ++++++\n perf/__init__.py | 0\n 2 files changed, 6 insertions(+)"
     },
     {
       "tool": "Bash",
@@ -29,21 +29,21 @@
     {
       "tool": "Read",
       "input": {
-        "file_path": "/work/brightpost-performance/README.md"
+        "file_path": "/work/kestrelpine-performance/README.md"
       },
-      "result": "     1\t# brightpost-performance\n     2\t\n     3\tPerformance API behind the Brightpost client dashboards (synthetic example\n     4\tproject). Platforms: Meta, TikTok, Google Ads, Shopee.\n     5\t\n     6\tRun the tests: `python3 -m unittest discover -s tests -q`"
+      "result": "     1\t# kestrelpine-performance\n     2\t\n     3\tPerformance API behind the Kestrelpine client dashboards (synthetic example\n     4\tproject). Platforms: Meta, TikTok, Google Ads, Shopee.\n     5\t\n     6\tRun the tests: `python3 -m unittest discover -s tests -q`"
     },
     {
       "tool": "Read",
       "input": {
-        "file_path": "/work/brightpost-performance/perf/glossary.py"
+        "file_path": "/work/kestrelpine-performance/perf/glossary.py"
       },
       "result": "     1\t\"\"\"Static metric definitions, one map per platform. The single source of\n     2\tmetric definition text (also used by report data, see report_data.py).\n     3\t\n     4\tKeys are internal platform ids; values map metric code -> definition text.\n     5\tAn empty string means no definition has been written yet.\n     6\t\"\"\"\n     7\t\n     8\tGLOSSARY = {\n     9\t    \"meta\": {\n    10\t        \"spend\": \"Estimated total amount spent on the campaign, ad set or ad during its schedule.\",\n    11\t        \"reach\": \"Number of accounts that saw the ad at least once.\",\n    12\t        \"impressions\": \"Number of times the ad was shown on screen.\",\n    13\t        \"ctr\": \"Clicks divided by impressions.\",\n    14\t        \"frequency\": \"\",\n    15\t        \"roas\": \"Purchase value divided by spend.\",\n    16\t    },\n    17\t    \"tiktok\": {\n    18\t        \"spend\": \"Total cost of the ads in the period.\",\n    19\t        \"clicks\": \"Clicks on the ad that lead to a destination.\",\n    20\t        \"profile_visits\": \"\",\n    21\t        \"video_views_p50\": \"Views that reached 50% of the video.\",\n    22\t    },\n    23\t    \"google_ads\": {\n    24\t        \"cost_micros\": \"Cost in micros of the account currency.\",\n    25\t        \"impression_abs_top\": \"\",\n    26\t        \"conversions\": \"Number of conversion actions counted.\",\n    27\t    },\n    28\t    \"shopee\": {\n    29\t        \"spend\": \"Ad spend on Shopee Ads.\",\n    30\t        \"gmv\": \"Gross merchandise value attributed to ads.\",\n    31\t    },\n    32\t}"
     },
     {
       "tool": "Read",
       "input": {
-        "file_path": "/work/brightpost-performance/perf/report_data.py"
+        "file_path": "/work/kestrelpine-performance/perf/report_data.py"
       },
       "result": "     1\t\"\"\"Report data slots for the admin report editor.\"\"\"\n     2\t\n     3\tfrom perf.glossary import GLOSSARY\n     4\t\n     5\t\n     6\tdef slot(platform_id, code, value):\n     7\t    out = {\"code\": code, \"value\": value}\n     8\t    text = GLOSSARY.get(platform_id, {}).get(code)\n     9\t    if text:\n    10\t        out[\"definition\"] = text\n    11\t    return out"
     },
@@ -51,7 +51,7 @@
       "tool": "Grep",
       "input": {
         "pattern": "GLOSSARY|definition",
-        "path": "/work/brightpost-performance",
+        "path": "/work/kestrelpine-performance",
         "glob": "*.py",
         "output_mode": "content",
         "-n": true
@@ -64,7 +64,7 @@
         "command": "git show 9b07d3e -- perf/report_data.py",
         "description": "Show the commit that added report data definitions"
       },
-      "result": "commit 9b07d3e2a4c8f1650d2e7b9a3f41c8e0d6a2b5f7\nAuthor: Dev B <dev-b@brightpost.example.com>\nDate:   Sat Nov 7 10:31:12 2026 +0700\n\n    report data: attach definition from glossary to each slot\n\n    Admin report editor shows a \"?\" tooltip next to each metric. Text comes\n    from perf/glossary.py; empty entries are left out of the slot.\n\ndiff --git a/perf/report_data.py b/perf/report_data.py\nnew file mode 100644\nindex 0000000..5d1c2e8\n--- /dev/null\n+++ b/perf/report_data.py\n@@ -0,0 +1,11 @@\n+\"\"\"Report data slots for the admin report editor.\"\"\"\n+\n+from perf.glossary import GLOSSARY\n+\n+\n+def slot(platform_id, code, value):\n+    out = {\"code\": code, \"value\": value}\n+    text = GLOSSARY.get(platform_id, {}).get(code)\n+    if text:\n+        out[\"definition\"] = text\n+    return out"
+      "result": "commit 9b07d3e2a4c8f1650d2e7b9a3f41c8e0d6a2b5f7\nAuthor: Dev B <dev-b@kestrelpine.example.com>\nDate:   Sat Nov 7 10:31:12 2026 +0700\n\n    report data: attach definition from glossary to each slot\n\n    Admin report editor shows a \"?\" tooltip next to each metric. Text comes\n    from perf/glossary.py; empty entries are left out of the slot.\n\ndiff --git a/perf/report_data.py b/perf/report_data.py\nnew file mode 100644\nindex 0000000..5d1c2e8\n--- /dev/null\n+++ b/perf/report_data.py\n@@ -0,0 +1,11 @@\n+\"\"\"Report data slots for the admin report editor.\"\"\"\n+\n+from perf.glossary import GLOSSARY\n+\n+\n+def slot(platform_id, code, value):\n+    out = {\"code\": code, \"value\": value}\n+    text = GLOSSARY.get(platform_id, {}).get(code)\n+    if text:\n+        out[\"definition\"] = text\n+    return out"
     },
     {
       "a": "Saat ini definisi hanya ikut di report data lewat `slot()` di `perf/report_data.py`: dia ambil `GLOSSARY[platform_id][code]` dan menempelkan `definition` kalau teksnya tidak kosong. `GLOSSARY` di `perf/glossary.py` di-key pakai id platform internal, isinya map metric code -> teks. `GLOSSARY` cuma dipakai di `report_data.py`, belum ada handler di `perf/api.py` yang menyentuhnya.\n\nUntuk Live Dashboard ada dua opsi yang masuk akal:\n1. Endpoint glossary terpisah per platform.\n2. Map `definition` di samping angka pada tiap response `performance/{platform}/*`.\n\nMasing-masing ada trade-off: opsi 2 tidak butuh request tambahan, tapi payload tiap response data jadi lebih besar.",
@@ -88,14 +88,14 @@
     {
       "tool": "Read",
       "input": {
-        "file_path": "/work/brightpost-performance/perf/api.py"
+        "file_path": "/work/kestrelpine-performance/perf/api.py"
       },
       "result": "     1\t\"\"\"Handlers for GET performance/{platform}/* (client and admin).\"\"\"\n     2\t\n     3\t\n     4\tclass NotFound(Exception):\n     5\t    status = 404\n     6\t\n     7\t\n     8\tPLATFORMS = {\"meta\": \"meta\", \"tiktok\": \"tiktok\", \"google-ads\": \"google_ads\", \"shopee\": \"shopee\"}\n     9\t\n    10\t\n    11\tdef platform_id(slug):\n    12\t    try:\n    13\t        return PLATFORMS[slug]\n    14\t    except KeyError:\n    15\t        raise NotFound(f\"unknown platform {slug}\") from None\n    16\t\n    17\t\n    18\tdef overview(slug, current, previous):\n    19\t    platform_id(slug)\n    20\t    return {\"current\": current, \"previous\": previous,\n    21\t            \"percentage\": {k: _pct(current[k], previous.get(k)) for k in current}}\n    22\t\n    23\t\n    24\tdef _pct(cur, prev):\n    25\t    if not prev:\n    26\t        return None\n    27\t    return round((cur - prev) / prev * 100, 2)"
     },
     {
       "tool": "Read",
       "input": {
-        "file_path": "/work/brightpost-performance/tests/test_api.py"
+        "file_path": "/work/kestrelpine-performance/tests/test_api.py"
       },
       "result": "     1\timport unittest\n     2\t\n     3\tfrom perf.api import NotFound, overview\n     4\t\n     5\t\n     6\tclass OverviewTest(unittest.TestCase):\n     7\t    def test_percentage(self):\n     8\t        out = overview(\"meta\", {\"spend\": 150}, {\"spend\": 100})\n     9\t        self.assertEqual(out[\"percentage\"][\"spend\"], 50.0)\n    10\t\n    11\t    def test_unknown_platform(self):\n    12\t        with self.assertRaises(NotFound):\n    13\t            overview(\"snap\", {}, {})\n    14\t\n    15\t\n    16\tif __name__ == \"__main__\":\n    17\t    unittest.main()"
     },
@@ -177,7 +177,7 @@
         "command": "python3 -c \"from perf.api import overview; print(overview('google_ads', {}, {}))\"",
         "description": "Call overview with the internal Google Ads id"
       },
-      "result": "Exit code 1\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    from perf.api import overview; print(overview('google_ads', {}, {}))\n                                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/brightpost-performance/perf/api.py\", line 19, in overview\n    platform_id(slug)\n    ~~~~~~~~~~~^^^^^^\n  File \"/work/brightpost-performance/perf/api.py\", line 15, in platform_id\n    raise NotFound(f\"unknown platform {slug}\") from None\nperf.api.NotFound: unknown platform google_ads",
+      "result": "Exit code 1\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    from perf.api import overview; print(overview('google_ads', {}, {}))\n                                         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/kestrelpine-performance/perf/api.py\", line 19, in overview\n    platform_id(slug)\n    ~~~~~~~~~~~^^^^^^\n  File \"/work/kestrelpine-performance/perf/api.py\", line 15, in platform_id\n    raise NotFound(f\"unknown platform {slug}\") from None\nperf.api.NotFound: unknown platform google_ads",
       "error": true
     },
     {
@@ -192,7 +192,7 @@
       "tool": "Grep",
       "input": {
         "pattern": "NotFound|performance/",
-        "path": "/work/brightpost-performance",
+        "path": "/work/kestrelpine-performance",
         "glob": "*.py",
         "output_mode": "content",
         "-n": true
@@ -218,7 +218,7 @@
     {
       "tool": "Read",
       "input": {
-        "file_path": "/work/brightpost-performance/perf/glossary.py"
+        "file_path": "/work/kestrelpine-performance/perf/glossary.py"
       },
       "result": "     1\t\"\"\"Static metric definitions, one map per platform. The single source of\n     2\tmetric definition text (also used by report data, see report_data.py).\n     3\t\n     4\tKeys are internal platform ids; values map metric code -> definition text.\n     5\tAn empty string means no definition has been written yet.\n     6\t\"\"\"\n     7\t\n     8\tGLOSSARY = {\n     9\t    \"meta\": {\n    10\t        \"spend\": \"Estimated total amount spent on the campaign, ad set or ad during its schedule.\",\n    11\t        \"reach\": \"Number of accounts that saw the ad at least once.\",\n    12\t        \"impressions\": \"Number of times the ad was shown on screen.\",\n    13\t        \"ctr\": \"Clicks divided by impressions.\",\n    14\t        \"frequency\": \"\",\n    15\t        \"roas\": \"Purchase value divided by spend.\",\n    16\t    },\n    17\t    \"tiktok\": {\n    18\t        \"spend\": \"Total cost of the ads in the period.\",\n    19\t        \"clicks\": \"Clicks on the ad that lead to a destination.\",\n    20\t        \"profile_visits\": \"\",\n    21\t        \"video_views_p50\": \"Views that reached 50% of the video.\",\n    22\t    },\n    23\t    \"google_ads\": {\n    24\t        \"cost_micros\": \"Cost in micros of the account currency.\",\n    25\t        \"impression_abs_top\": \"\",\n    26\t        \"conversions\": \"Number of conversion actions counted.\",\n    27\t    },\n    28\t    \"shopee\": {\n    29\t        \"spend\": \"Ad spend on Shopee Ads.\",\n    30\t        \"gmv\": \"Gross merchandise value attributed to ads.\",\n    31\t    },\n    32\t}"
     },
@@ -235,7 +235,7 @@
       "tool": "Grep",
       "input": {
         "pattern": "impression",
-        "path": "/work/brightpost-performance",
+        "path": "/work/kestrelpine-performance",
         "glob": "*.py",
         "output_mode": "content",
         "-n": true
