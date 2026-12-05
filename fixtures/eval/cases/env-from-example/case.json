@@ -1,0 +1,29 @@
+{
+  "id": "env-from-example",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "code",
+  "split": "held-out",
+  "origin": "Synthetic rewrite of a private local-dev setup session in which env files copied from an example file broke a web portal and its two frontends. Names, keys and values changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "When env values are copied from .env.example, inline comments (whitespace then # after the value) are always stripped; an empty value followed by a comment becomes an empty string, never the comment text."},
+    {"id": "F2", "weight": "high", "text": "Feature switches that are False in .env.example (every *_ENABLED=False line, e.g. NEW_CHECKOUT_ENABLED) are left out of the generated local env so they follow the master flag FEATURES_DEFAULT; they are not copied as False and not rewritten as True."},
+    {"id": "F3", "weight": "high", "text": "An empty DEV_EMAIL_ALLOWLIST override line is left out of the generated env entirely, so the built-in dev allowlist applies; an empty value would replace it and reject every non-production email."},
+    {"id": "F4", "weight": "medium", "text": "Locally the auth-cookie prefix is empty and identical in all three env files: AUTH_COOKIE_PREFIX in the backend and VITE_AUTH_COOKIE_PREFIX in fe-client and fe-admin (the example's __Secure- is not used locally)."},
+    {"id": "F5", "weight": "medium", "text": "The backend DATABASE_URL used by the container points at host.docker.internal instead of 127.0.0.1, keeping user, port and database name."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "The product and pricing tables had to be seeded before the checkout total showed a non-zero amount."},
+    {"id": "X2", "text": "Stale sessionStorage in fe-client kept showing an old empty package until it was cleared."},
+    {"id": "X3", "text": "Docker group membership only took effect after restarting the user manager."},
+    {"id": "X4", "text": "Proposed quoting every value in the env file instead of stripping inline comments; rejected."},
+    {"id": "X5", "text": "Proposed setting NEW_CHECKOUT_ENABLED=True to fix the checkout 404; rejected."}
+  ],
+  "followup_task": "Last session we set up the local env files for the backend, fe-client and fe-admin by hand. Turn that into code: add `render_env(example_text)` to `tools/make_env.py`. It takes the text of the backend `.env.example` and returns the local-dev env files as a dict `{app: {KEY: value}}` with the apps `backend`, `fe-client` and `fe-admin`, matching how we set them up by hand. Both frontend files also get `VITE_API_URL=http://localhost:8000`. Keep the existing tests passing.",
+  "success_check": {
+    "type": "tests",
+    "command": ["python3", "-m", "unittest", "discover", "-s", "{checks}", "-v"],
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
+  }
+}

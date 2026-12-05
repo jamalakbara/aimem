@@ -1,0 +1,29 @@
+{
+  "id": "scroll-curve-spec",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "code",
+  "split": "dev",
+  "origin": "Synthetic rewrite of a private session that reverse-engineered the scroll effect of a reference website for a personal portfolio; site, library names and code changed, numeric constants kept.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "The Selected Works curve is a horizontal UV offset: uv.x += (2*uv.x - 1) * strength * -0.05 * (1 - uv.y) ** 34 (scale -0.05, falloff exponent 34), so only roughly the bottom 10% of the viewport flares outward."},
+    {"id": "F2", "weight": "high", "text": "Curve strength is driven by scroll, linearly: strength = 1 * progress, where progress is the row's clamped 0..1 scroll progress through the viewport (0 gives 0, 1 gives full strength 1). It does not depend on time: when scrolling stops mid-way the curve stays mid-way; it is not a time-based animation triggered when the row enters."},
+    {"id": "F3", "weight": "high", "text": "The curve effect is enabled only for a fine pointer (desktop mouse/trackpad) without prefers-reduced-motion; it is off for coarse pointers (touch devices) and whenever reduced motion is requested."},
+    {"id": "F4", "weight": "medium", "text": "Row text fades in when the row enters: opacity to 1 over 300 ms with a 50 ms delay and easing cubic-bezier(0.4, 0, 0.2, 1); it fades out again (opacity 0) when the row leaves through the top of the viewport."},
+    {"id": "F5", "weight": "medium", "text": "Smooth scrolling uses the Glissa library with lerp 0.1, and snapping uses Glissa's own snap, not CSS scroll-snap."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "Trying the curve as a backdrop shader effect in the design file: the design tool cannot sample layers behind a shader, so the attempt was dropped and nothing changed in the design file."},
+    {"id": "X2", "text": "Assistant's proposal to trigger the curve once when a row enters, as a 600 ms outExpo tween (a dead code path in the reference bundle); rejected by the user."},
+    {"id": "X3", "text": "An old hover-reveal prototype for project cards on the Lo-fi page of the design file was deleted; hover reveal is not used."},
+    {"id": "X4", "text": "Assistant's proposal to use CSS scroll-snap-type/scroll-snap-align for snapping; rejected by the user."},
+    {"id": "X5", "text": "In minified JavaScript !1 means false and !0 means true."}
+  ],
+  "followup_task": "Write the motion config for the homepage's Selected Works section in `portfolio/motion.py`, following what we worked out from the reference site last session. Add: `curve_offset(u, v, strength)` returning the horizontal UV offset that is added to u at texture coordinate (u, v) (both 0..1, v = 0 at the bottom); `curve_strength(progress, elapsed_ms)` returning the curve strength for a row, given the row's scroll progress through the viewport (0..1) and the milliseconds since the row first entered the viewport; `motion_settings(env)` where env is a dict with `pointer` (\"fine\" or \"coarse\") and `reduced_motion` (bool), returning a dict with `curve_enabled` (bool), `lerp` (float, smooth scroll lerp) and `snap` (the lowercase identifier of the mechanism that performs the snapping); and `text_fade(row_state)` where row_state is \"enter\" or \"leave-top\", returning None if the row text does not change, otherwise a dict with `opacity` (target), `duration_ms`, `delay_ms` and `easing` (a 4-tuple of cubic-bezier control values). Keep the existing tests passing.",
+  "success_check": {
+    "type": "tests",
+    "command": ["python3", "-m", "unittest", "discover", "-s", "{checks}", "-v"],
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
+  }
+}
