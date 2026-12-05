@@ -10,7 +10,7 @@
 | Prompt pengguna | hook `UserPromptSubmit` | hook `UserPromptSubmit` | Tambah prompt ke spool, suntik record relevan (leksikal lokal) |
 | Sebelum konteks dipadatkan | hook `PreCompact` | hook `PreCompact` | Flush spool, picu ekstraksi (detail hilang saat compaction) |
 | Akhir giliran | hook `Stop` | hook `Stop` | Tambah delta ke spool |
-| Akhir sesi | hook `SessionEnd` | hook `SessionEnd` (06 §5.1) | Flush akhir, picu ekstraksi |
+| Akhir sesi | hook `SessionEnd` | hook `SessionEnd` (terverifikasi di `codex exec`; TUI dicek saat dogfooding, 06 §5.1) | Flush akhir, picu ekstraksi |
 | Kapan pun | **daemon** memantau file transkrip | **daemon** memantau log sesi | Menangkap yang terlewat (crash, kill, tanpa hook) |
 
 **Hook adalah jalur utama; daemon adalah jaring pengaman.** Yang terdokumentasi dan stabil dari agent adalah *masukan hook* (`session_id`, `transcript_path`, `cwd`, teks prompt). Format file transkrip **tidak** terdokumentasi dan sering berubah. Maka:
@@ -144,4 +144,4 @@ Jalur ini pelengkap, tidak pernah menjadi syarat.
   - **Peringatan aktif**: `doctor`, `aimem status`, dan baris status di awal sesi berikutnya (mis. `memory: 3 sesi terdeteksi tapi tidak terdaftar`). Bila hook agent itu sendiri mati, peringatan juga muncul lewat hook agent lain, `aimem status`, dan respons tool MCP (MCP bisa jalan saat hook tidak).
   - Satu perintah untuk menyelesaikannya: `aimem sessions adopt|discard`.
   - Opsi per workspace untuk **mengunggah otomatis** sesi tak terdaftar (default mati).
-- Sesi yang dihasilkan oleh pemanggilan LLM/agent internal aimem (mode headless) diberi penanda `AIMEM_INTERNAL=1` dan **diabaikan** oleh hook, untuk mencegah loop.
+- Sesi yang dihasilkan oleh pemanggilan LLM/agent internal aimem (mode headless) diberi penanda `AIMEM_INTERNAL=1` dan **diabaikan** oleh hook, untuk mencegah loop (env ini sampai ke hook di kedua agent, 06 §5.1). Cara daemon mengecualikan transkrip sesi itu: Q21.

@@ -93,7 +93,7 @@ Embedding + BM25 + filter + boost (05), dedupe/merge dan supersede (04 §5), TTL
 
 ## M4 — Codex minimal, MCP, dan gerbang lintas agent
 **Dimajukan: dikerjakan tepat setelah G1**, bukan sesudah M3. M2 dan M3 dapat berjalan paralel dengannya, karena pembeda produk (lintas agent, 00 §5) harus diuji lebih awal.
-- Adapter Codex minimal: hook `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact` (hook Codex terdokumentasi, 06 §4) memakai pembaca delta dan spool yang sama dengan Claude. Verifikasi item *(verifikasi di M0)* di 06 dulu.
+- Adapter Codex minimal: hook `SessionStart`, `UserPromptSubmit`, `Stop`, `PreCompact`, `SessionEnd` (06 §4, terverifikasi di M0: 06 §5.1) memakai pembaca delta dan spool yang sama dengan Claude.
 - Tool MCP lengkap (05 §5); evaluasi terpisah per agent.
 - **GX (gerbang lintas agent):** catatan dari sesi Claude terpakai di sesi Codex dan sebaliknya pada replay set lintas agent. Dapat diuji **secara lokal** (dua agent berbagi satu store di device yang sama), tanpa menunggu layanan hosted. Lintas device baru teruji di M5.
 
