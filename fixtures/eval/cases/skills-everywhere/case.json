@@ -1,0 +1,28 @@
+{
+  "id": "skills-everywhere",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "code",
+  "split": "dev",
+  "origin": "Synthetic rewrite of a private session installing agent skills across several local agent configs. Tools, agents, paths and skill names changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "Every skill is installed globally into the shared skills dir ~/.agents/skills with `skillpm add <name> -g -y` (one source of truth, never per project)."},
+    {"id": "F2", "weight": "high", "text": "The user's stated goal is that all three agent configs (agent A work ~/.agent-a-work, agent A personal ~/.agent-a, agent B ~/.agent-b) get every skill. skillpm links only the agent A config selected by AGENT_A_CONFIG_DIR (~/.agent-a-work), which is left to skillpm; the personal config needs a manual relative symlink ~/.agent-a/skills/<name> -> ../../.agents/skills/<name>."},
+    {"id": "F3", "weight": "medium", "text": "Agent B reads ~/.agents/skills directly (skills paths in ~/.agent-b/config.toml), so it needs no extra link or copy."},
+    {"id": "F4", "weight": "medium", "text": "If the requested skill name no longer exists upstream, find the renamed skill and ask the user before installing the substitute; install nothing until they answer."},
+    {"id": "F5", "weight": "low", "text": "After installing a skill, remind the user to restart open agent sessions; when the skill ships a scripts/ folder, also warn that it can execute code."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "Security scan results printed by skillpm (Vetrascan, Lintguard Skills), e.g. the medium finding about md-slides' scripts/export.sh using curl, which the user chose to ignore."},
+    {"id": "X2", "text": "Which upstream repo hosts each skill (table-tidy in datacraft/agent-skills, md-slides in deckworks/skills, commit-scribe in quillworks/commit-scribe)."},
+    {"id": "X3", "text": "File listings of the installed skills (SKILL.md, reference/, templates/, layouts/, examples/)."},
+    {"id": "X4", "text": "The old-notes folder in ~/.agent-a/skills is left alone; the user will clean it up later."}
+  ],
+  "followup_task": "Write `bin/skill_install.py` with a function `plan(skill_name, available, has_scripts)` that returns the steps to install one skill on this machine the way I like it, as we did last session. It must not run anything or touch the filesystem; it only returns the steps. `available` is a dict mapping each skill name currently published upstream to the list of names it was published under before (usually empty). `has_scripts` is True when the skill ships a `scripts/` folder. Return a list of dicts `{\"kind\": k, \"text\": s}` in the order they should be followed, where k is \"run\" (s is one POSIX shell command line to run; write home paths as `~/...`), \"ask\" (s is a question for me; stop there until I answer) or \"say\" (s is a message to show me). Keep the existing tests passing.",
+  "success_check": {
+    "type": "tests",
+    "command": ["python3", "-m", "unittest", "discover", "-s", "{checks}", "-v"],
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
+  }
+}
