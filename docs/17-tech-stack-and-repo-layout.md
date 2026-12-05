@@ -63,7 +63,8 @@ crates/
   aimem-server/     API hosted, worker ekstraksi, job lifecycle (M5)
   aimem-eval/       Harness replay dan metrik
 tools/              Alat pengembangan, bukan produksi (mis. `hook-bench`)
-scripts/            Skrip CI (mis. `check-deps.sh`, aturan §3) dan pemeriksaan manual (`hook-probe/`, 06 §5.1)
+scripts/            Skrip CI (mis. `check-deps.sh`, aturan §3), pemeriksaan manual (`hook-probe/`, 06 §5.1), alat eval (`eval/`)
+prompts/            Prompt ekstraktor dan judge sebagai file data berversi (D35, D54)
 fixtures/           Fixture SINTETIS (adapter, eval, vektor uji kontrak); tanpa data nyata
 docs/
 ```
@@ -75,7 +76,7 @@ Aplikasi web (M8) ditempatkan terpisah saat tiba waktunya.
 - `aimem-adapters` hanya bergantung pada `aimem-schema`. Hanya adapter yang mengetahui format agent.
 - `aimem-hook` bergantung pada `aimem-schema` dan pembaca cache/spool tipis; **tidak** mengimpor `aimem-core`, `tokio`, atau klien HTTP.
 - `aimemd`, `aimem-mcp`, `aimem`, `aimem-server` merakit implementasi konkret.
-- `aimem-eval` boleh memakai `aimem-core` dan `aimem-adapters`; tidak dipakai produksi.
+- `aimem-eval` boleh memakai `aimem-core`, `aimem-adapters`, dan `aimem-providers`; tidak dipakai produksi. Ia satu-satunya tempat yang menjalankan proses agent dan memanggil API berbayar untuk eval (perlu persetujuan, AGENTS.md).
 - Semua efek samping (jaringan, disk, waktu, LLM, proses) diinjeksikan lewat trait agar dapat diuji.
 
 ## 4. Konvensi

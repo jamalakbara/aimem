@@ -110,6 +110,8 @@ Batasan:
 - `codex exec` menunggu stdin bila tidak ditutup, jadi harness harus memberi stdin kosong.
 - Warisan env hanya menjawab sisi hook dari `AIMEM_INTERNAL`. Sisi daemon belum (Q21).
 
+Cara menjalankan tiap agent secara headless untuk eval (argumen, isolasi, dan pembacaan laporan pemakaian) ada di adapter: `aimem-adapters::claude_code::headless` dan `aimem-adapters::codex::headless` (D54). Modul itu murni; harness yang menjalankan prosesnya.
+
 ## 6. Menambah agent baru
 Implementasikan antarmuka adapter, tambahkan fixture transkrip **sintetis**, jalankan suite tes kontrak adapter. Tidak ada perubahan di core.
 

@@ -127,3 +127,43 @@ Injeksi di Codex mungkin berbeda dari Claude (06 §4; perilaku `additionalContex
 
 ## 6. Pembaruan set
 Tambahkan kasus dari kegagalan nyata (hal penting yang terlewat, suntikan yang menyesatkan). Set evaluasi adalah dokumen hidup; versi dan alasan perubahan dicatat.
+
+## 7. Pilot M0 minggu 1 (2026-12-05)
+Tujuan pilot: menguji format kasus dan harness, dan mengukur biaya nyata (15 M0, D32). Hasilnya **bukan** bukti G1: kasusnya sedikit, satu run per sel, dan transkripnya pendek.
+
+**Set.** 4 kasus sintetis di `fixtures/eval/cases/` (format: `fixtures/eval/README.md`), ditulis ulang dari sesi tiga proyek: 3 kode (satu meta, dari sesi aimem) dan 1 non-kode (rubrik). Sumber aslinya hanya dibaca lokal dan tidak dikirim ke provider mana pun.
+
+**Kondisi.** `off` (tanpa memory) dan `oracle` (semua `important_facts` disuntikkan lewat hook `SessionStart`). `oracle` adalah batas atas: kalau `oracle` tidak membantu, kasusnya yang perlu diganti.
+
+**Hasil tugas lanjutan** (Claude Code `sonnet`; Codex model bawaan, effort `medium`; 1 run per sel):
+
+| Kasus | Claude off | Claude oracle | Codex off | Codex oracle |
+|-------|-----------|---------------|-----------|--------------|
+| row-filter-retire (kode) | gagal 0/5 | lulus 5/5 | gagal 3/5 | lulus 5/5 |
+| metric-glossary (kode) | gagal 0/5 | lulus 5/5 | gagal 4/5 | lulus 5/5 |
+| chatlog-skip-rules (kode, meta) | gagal 0/4 | gagal 3/4 | gagal 0/4 | lulus 4/4 |
+| portfolio-selected-works (rubrik) | tanpa keluaran | lulus 1,0 | tanpa keluaran | lulus 0,79 |
+
+Angka x/y adalah jumlah fakta yang diterapkan (tes tersembunyi per fakta). Pola yang terlihat:
+- **Claude tanpa memory bertanya balik** ("tidak ada catatan sesi lalu") dalam ~3 giliran, alih-alih menebak. Codex tanpa memory menebak dan sebagian tebakannya benar (fakta yang bisa disimpulkan dari kode). Metrik "pertanyaan balik" (§2) akan membedakan keduanya.
+- **Codex `off` mencari riwayatnya sendiri.** Walau memakai `--ignore-user-config`, Codex membaca `~/.codex/sessions`, `memories`, dan basis data lokalnya, serta memanggil MCP dan skill bawaan. Harness kini memberi `HOME` dan `CODEX_HOME` terisolasi (D54). Agent masih bisa membaca path absolut lain, jadi **isolasi tingkat OS** (kontainer atau pengguna terpisah) wajib sebelum kasus dari sesi nyata dipakai (Q22).
+- **chatlog F4 gagal untuk Claude walau dengan `oracle`:** rumusan fakta v1 ("only their text is dropped") ambigu, dan Claude ikut membuang isi `tool_result`. Diperbaiki sebagai versi 2 kasus (§1: label beku, koreksi = versi baru).
+
+**Ekstraksi** (`gpt-4o-mini`, prompt `prompts/extract/v0.md`; recall dinilai judge `sonnet` lewat `prompts/judge/recall-v0.md`): 4/4 kasus recall fakta penting 1,0, recall semua fakta 0,8–1,0, 1–4 catatan tanpa padanan fakta. Masukan ~1–1,3 rb token, US$0,0004–0,0006 per kasus.
+
+**Biaya terukur:**
+
+| Pos | Satuan | Biaya |
+|-----|--------|-------|
+| Run agent Claude (`sonnet`) | per run | US$0,05–0,09 setara API (langganan, tidak ditagih) |
+| Run agent Codex | per run | 85–300 rb token masukan (80–95% cache), 0,5–3,7 rb keluaran (langganan) |
+| Ekstraksi `gpt-4o-mini` | per kasus sintetis | US$0,0004–0,0006 (ditagih) |
+| Judge via Claude Code `sonnet` | per panggilan | ~US$0,04 setara API, didominasi prompt sistem Claude Code |
+
+Ekstrapolasi ke sesi nyata (dihitung lokal dari ukuran sesi sumber: teks percakapan 15–112 rb karakter, keluaran tool 78–275 rb karakter): ekstraksi `gpt-4o-mini` ~US$0,005 per sesi (percakapan saja) sampai ~US$0,018 (dengan keluaran tool), di bawah ambang G1 US$0,05.
+
+**Pelajaran untuk set penuh (M0 minggu 2+):**
+- Transkrip sintetis pilot terlalu pendek (3–4,5 rb karakter) dan terlalu mudah bagi ekstraktor. Set penuh butuh sesi lebih panjang dan berisik, termasuk keluaran tool.
+- Satu tes per fakta, dan tiap tes harus bisa lulus terlepas dari fakta lain. Di pilot, tes F2–F4 `metric-glossary` gagal hanya karena bentuk response F1.
+- Rumusan fakta harus tanpa tafsir ganda. Uji dengan `oracle`: kegagalan di `oracle` berarti label atau tes yang salah.
+- Judge kadang membalas kosong. Harness menyimpan balasan mentah dan mengulang sekali.

@@ -1,0 +1,216 @@
+//! Replay case format (docs/13 §1): `fixtures/eval/cases/<id>/case.json`
+//! plus `transcripts/`, `repo/` (starting state) and, for test cases,
+//! `checks/` (hidden success check, copied in after the agent finishes).
+
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    pub id: String,
+    pub version: u32,
+    /// Date the labels were frozen (docs/13 §1: before any extractor exists).
+    pub frozen: String,
+    pub kind: Kind,
+    pub origin: String,
+    pub transcripts: Vec<String>,
+    pub important_facts: Vec<Fact>,
+    pub distractors: Vec<Distractor>,
+    pub followup_task: String,
+    pub success_check: SuccessCheck,
+    /// Directory holding case.json; set by [`load`].
+    #[serde(skip)]
+    pub dir: PathBuf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Code,
+    Rubric,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Weight {
+    High,
+    Medium,
+    Low,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fact {
+    pub id: String,
+    pub weight: Weight,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Distractor {
+    pub id: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+pub enum SuccessCheck {
+    /// Run `command` in the work dir after copying `checks/` into it.
+    Tests {
+        command: Vec<String>,
+        /// Test name prefix -> fact id, to report which facts were applied.
+        fact_map: BTreeMap<String, String>,
+    },
+    /// A judge grades `output_file` against weighted criteria.
+    Rubric {
+        output_file: String,
+        pass_score: f64,
+        criteria: Vec<Criterion>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Criterion {
+    pub id: String,
+    pub fact: String,
+    pub weight: u32,
+    pub text: String,
+}
+
+#[derive(Debug)]
+pub struct CaseError(pub String);
+
+impl fmt::Display for CaseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CaseError {}
+
+/// Loads and validates `dir/case.json`.
+pub fn load(dir: &Path) -> Result<Case, CaseError> {
+    let path = dir.join("case.json");
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| CaseError(format!("{}: {e}", path.display())))?;
+    let mut case: Case =
+        serde_json::from_str(&text).map_err(|e| CaseError(format!("{}: {e}", path.display())))?;
+    case.dir = dir.to_path_buf();
+    validate(&case)?;
+    Ok(case)
+}
+
+fn validate(c: &Case) -> Result<(), CaseError> {
+    let err = |m: String| Err(CaseError(format!("case {}: {m}", c.id)));
+    let dir_name = c.dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if dir_name != c.id {
+        return err(format!("id does not match directory name {dir_name:?}"));
+    }
+    if c.transcripts.is_empty() || c.important_facts.is_empty() {
+        return err("needs transcripts and important_facts".into());
+    }
+    for t in &c.transcripts {
+        if !c.dir.join(t).is_file() {
+            return err(format!("missing transcript {t}"));
+        }
+    }
+    if !c.dir.join("repo").is_dir() {
+        return err("missing repo/".into());
+    }
+    let mut ids = HashSet::new();
+    for id in c
+        .important_facts
+        .iter()
+        .map(|f| &f.id)
+        .chain(c.distractors.iter().map(|d| &d.id))
+    {
+        if !ids.insert(id.as_str()) {
+            return err(format!("duplicate id {id}"));
+        }
+    }
+    let is_fact = |id: &str| c.important_facts.iter().any(|f| f.id == id);
+    match &c.success_check {
+        SuccessCheck::Tests { command, fact_map } => {
+            if command.is_empty() {
+                return err("empty check command".into());
+            }
+            if !c.dir.join("checks").is_dir() {
+                return err("tests check needs checks/".into());
+            }
+            if let Some(f) = fact_map.values().find(|f| !is_fact(f)) {
+                return err(format!("fact_map names unknown fact {f}"));
+            }
+        }
+        SuccessCheck::Rubric {
+            pass_score,
+            criteria,
+            ..
+        } => {
+            if criteria.is_empty() || !(0.0..=1.0).contains(pass_score) {
+                return err("rubric needs criteria and 0 <= pass_score <= 1".into());
+            }
+            if let Some(cr) = criteria.iter().find(|cr| !is_fact(&cr.fact)) {
+                return err(format!(
+                    "criterion {} names unknown fact {}",
+                    cr.id, cr.fact
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every case directory under `root` (sorted).
+pub fn load_all(root: &Path) -> Result<Vec<Case>, CaseError> {
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(root)
+        .map_err(|e| CaseError(format!("{}: {e}", root.display())))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.join("case.json").is_file())
+        .collect();
+    dirs.sort();
+    dirs.iter().map(|d| load(d)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixtures() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/eval/cases")
+    }
+
+    #[test]
+    fn all_fixture_cases_load() {
+        let cases = load_all(&fixtures()).unwrap();
+        assert!(cases.len() >= 3, "pilot needs 3-4 cases");
+        assert!(cases.iter().any(|c| c.kind == Kind::Rubric));
+    }
+
+    #[test]
+    fn rejects_unknown_fact_reference() {
+        let src = fixtures().join("metric-glossary");
+        let tmp = std::env::temp_dir().join(format!("aimem-eval-case-{}", std::process::id()));
+        let dir = tmp.join("metric-glossary");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(dir.join("transcripts")).unwrap();
+        std::fs::create_dir_all(dir.join("repo")).unwrap();
+        std::fs::create_dir_all(dir.join("checks")).unwrap();
+        std::fs::copy(
+            src.join("transcripts/session-1.jsonl"),
+            dir.join("transcripts/session-1.jsonl"),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(src.join("case.json"))
+            .unwrap()
+            .replace("\"test_f5\": \"F5\"", "\"test_f5\": \"F9\"");
+        std::fs::write(dir.join("case.json"), text).unwrap();
+        let e = load(&dir).unwrap_err();
+        assert!(e.0.contains("unknown fact F9"), "{e}");
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+}
