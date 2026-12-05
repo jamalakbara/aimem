@@ -108,7 +108,7 @@ Batasan:
 - Hanya mode headless yang diukur. Perilaku di TUI interaktif (termasuk `SessionEnd` saat keluar dari Codex, dan `SessionStart` dengan `source` selain `startup`) diperiksa ulang saat dogfooding M1.
 - Batas waktu hanya diuji pada `SessionStart`.
 - `codex exec` menunggu stdin bila tidak ditutup, jadi harness harus memberi stdin kosong.
-- Warisan env hanya menjawab sisi hook dari `AIMEM_INTERNAL`. Sisi daemon belum (Q21).
+- Warisan env hanya menjawab sisi hook dari `AIMEM_INTERNAL`. Desain sisi daemon ditetapkan di D58 dan diimplementasikan di M2.
 
 Cara menjalankan tiap agent secara headless untuk eval (argumen, isolasi, dan pembacaan laporan pemakaian) ada di adapter: `aimem-adapters::claude_code::headless` dan `aimem-adapters::codex::headless` (D54). Modul itu murni; harness yang menjalankan prosesnya.
 

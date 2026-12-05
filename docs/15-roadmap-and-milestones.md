@@ -18,7 +18,7 @@
 | M8 | Web UI | Inbox review, kelola/koreksi, ekspor, pengaturan, kesehatan memory | — |
 
 ## M0 — Fondasi dan evaluasi
-**Status: selesai.** G0 tercatat di 13 §9. Rekrutmen GU dijadwalkan terpisah (D57). Pada penutupan M0, pemeriksaan fmt, clippy, dependensi, dan tes workspace Linux (termasuk bubblewrap) lulus. Dalam 50 pengukuran release dengan satu kueri FTS5 pada 1.000 record, start hook memiliki median 3,02 ms dan p95 4,02 ms (anggaran median < 20 ms).
+**Status: selesai.** G0 tercatat di 13 §9. Rekrutmen GU ditunda (D57). Pada penutupan M0, pemeriksaan fmt, clippy, dependensi, dan tes workspace Linux (termasuk bubblewrap) lulus. Dalam 50 pengukuran release dengan satu kueri FTS5 pada 1.000 record, start hook memiliki median 3,02 ms dan p95 4,02 ms (anggaran median < 20 ms).
 - Dokumen ini disetujui; keputusan di 16 diperbarui.
 - Kerangka repo sesuai 17 (kosong tapi bisa build dan tes).
 - Parser transkrip Claude Code (adapter minimal, tes dengan fixture sintetis).
