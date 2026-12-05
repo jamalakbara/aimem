@@ -3,6 +3,9 @@
 
 use crate::checks::first_json_object;
 use crate::exec::{Exec, ProcSpec};
+use crate::login::{Logins, MARGIN};
+use crate::run::AgentKind;
+use crate::sandbox::Policy;
 use aimem_adapters::claude_code::headless as claude;
 use aimem_adapters::headless::{HeadlessSpec, RunUsage};
 use serde_json::Value;
@@ -31,6 +34,9 @@ pub fn fill(template: &str, vars: &[(&str, &str)]) -> Result<String, String> {
     out.push_str(rest);
     Ok(out)
 }
+
+/// How long one judge attempt may take.
+pub const JUDGE_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub struct Judgement {
     pub value: Value,
@@ -63,7 +69,8 @@ fn add(a: Option<f64>, b: Option<f64>) -> Option<f64> {
     }
 }
 
-/// Runs the judge prompt in an empty dir and returns its JSON reply once
+/// Runs the judge prompt in an empty dir, sandboxed with only a copy of
+/// the Claude login (D55), and returns its JSON reply once
 /// `validate` accepts it. Retries once on an empty or malformed reply,
 /// never on a failed process. Each attempt keeps its raw output under
 /// `workdir/attempt-<n>/`; cost is summed over attempts, also on failure.
@@ -72,15 +79,30 @@ pub fn judge(
     prompt: &str,
     model: &str,
     workdir: &Path,
+    logins: &Logins,
     validate: Validate<'_>,
 ) -> Result<Judgement, JudgeError> {
-    let first = judge_once(exec, prompt, model, &workdir.join("attempt-1"), validate);
+    let first = judge_once(
+        exec,
+        prompt,
+        model,
+        &workdir.join("attempt-1"),
+        logins,
+        validate,
+    );
     let (e1, cost1) = match first {
         Attempt::Ok(j) => return Ok(j),
         Attempt::Failed(message, cost_usd) => return Err(JudgeError { message, cost_usd }),
         Attempt::BadReply(e, c) => (e, c),
     };
-    match judge_once(exec, prompt, model, &workdir.join("attempt-2"), validate) {
+    match judge_once(
+        exec,
+        prompt,
+        model,
+        &workdir.join("attempt-2"),
+        logins,
+        validate,
+    ) {
         Attempt::Ok(mut j) => {
             j.usage.cost_usd = add(j.usage.cost_usd, cost1);
             Ok(j)
@@ -97,6 +119,7 @@ fn judge_once(
     prompt: &str,
     model: &str,
     dir: &Path,
+    logins: &Logins,
     validate: Validate<'_>,
 ) -> Attempt {
     if let Err(e) = std::fs::create_dir_all(dir) {
@@ -109,13 +132,33 @@ fn judge_once(
         hook_timeout_secs: 2,
         reasoning_effort: None,
     });
-    let out = match exec.run(&ProcSpec {
+    // The judge may write only `scratch`; the harness keeps its own files
+    // (login copy, raw output) beside it, out of the judge's reach.
+    let scratch = dir.join("scratch");
+    if let Err(e) = std::fs::create_dir(&scratch) {
+        return Attempt::Failed(format!("judge dir: {e}"), None);
+    }
+    let login = match logins.install(AgentKind::Claude, dir, JUDGE_TIMEOUT + MARGIN) {
+        Ok(l) => l,
+        Err(e) => return Attempt::Failed(format!("judge: {e}"), None),
+    };
+    let mut env = login.env.clone();
+    env.push(("AIMEM_INTERNAL".into(), "1".into()));
+    let ran = exec.run(&ProcSpec {
         program: cmd.program,
         args: cmd.args,
-        cwd: dir.to_path_buf(),
-        env: vec![("AIMEM_INTERNAL".into(), "1".into())],
-        timeout: Duration::from_secs(300),
-    }) {
+        cwd: scratch.clone(),
+        env,
+        timeout: JUDGE_TIMEOUT,
+        sandbox: Some(Policy {
+            writable: vec![scratch],
+            files: vec![login.file.clone()],
+            network: true,
+            ..Policy::default()
+        }),
+    });
+    drop(login);
+    let out = match ran {
         Ok(o) => o,
         Err(e) => return Attempt::Failed(format!("judge did not start: {e}"), None),
     };
@@ -188,6 +231,10 @@ mod tests {
         }
     }
 
+    fn logins(dir: &Path) -> Logins {
+        crate::login::test_logins(&dir.join("logins"), u64::MAX / 1000)
+    }
+
     fn needs_ok(v: &Value) -> Result<(), String> {
         v["ok"].as_bool().map(|_| ()).ok_or_else(|| "no ok".into())
     }
@@ -203,7 +250,7 @@ mod tests {
     fn retries_once_on_empty_reply_and_keeps_both_attempts() {
         let dir = tmp("retry");
         let fake = scripted(vec!["", "{\"ok\": true}"], Some(0));
-        let j = judge(&fake, "p", "m", &dir, &needs_ok).unwrap();
+        let j = judge(&fake, "p", "m", &dir, &logins(&dir), &needs_ok).unwrap();
         assert_eq!(j.value["ok"], true);
         assert_eq!(fake.calls.get(), 2);
         assert!((j.usage.cost_usd.unwrap() - 0.02).abs() < 1e-9);
@@ -216,7 +263,9 @@ mod tests {
     fn malformed_twice_fails_with_summed_cost() {
         let dir = tmp("malformed");
         let fake = scripted(vec!["{}"], Some(0));
-        let e = judge(&fake, "p", "m", &dir, &needs_ok).err().unwrap();
+        let e = judge(&fake, "p", "m", &dir, &logins(&dir), &needs_ok)
+            .err()
+            .unwrap();
         assert_eq!(fake.calls.get(), 2);
         assert!(e.message.contains("malformed"), "{}", e.message);
         assert!((e.cost_usd.unwrap() - 0.02).abs() < 1e-9);
@@ -227,7 +276,9 @@ mod tests {
     fn failed_process_is_not_retried_or_scored() {
         let dir = tmp("exit");
         let fake = scripted(vec!["{\"ok\": true}"], Some(1));
-        let e = judge(&fake, "p", "m", &dir, &needs_ok).err().unwrap();
+        let e = judge(&fake, "p", "m", &dir, &logins(&dir), &needs_ok)
+            .err()
+            .unwrap();
         assert_eq!(fake.calls.get(), 1);
         assert!(e.message.contains("exited"), "{}", e.message);
         assert_eq!(e.cost_usd, Some(0.01));

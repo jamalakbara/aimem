@@ -1,6 +1,8 @@
 //! `codex exec` for evaluation runs (see [`crate::headless`]).
 
-use crate::headless::{HeadlessCommand, HeadlessSpec, RunUsage};
+use crate::headless::{
+    HeadlessCommand, HeadlessSpec, RunUsage, SandboxLogin, jwt_exp, rfc3339_utc_secs,
+};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -22,6 +24,53 @@ pub struct Isolation {
 
 /// The login file inside a Codex home.
 pub const AUTH_FILE: &str = "auth.json";
+
+/// How long after `last_refresh` Codex is assumed not to refresh the
+/// login on its own. Codex 0.172 refreshes ChatGPT logins about 8 days
+/// after the last refresh; one day less leaves room (D55).
+pub const REFRESH_AFTER_SECS: u64 = 7 * 86_400;
+
+/// Stands in for the refresh token in the sandbox copy: Codex will not
+/// load a login without one, and this one cannot rotate anything.
+pub const NO_REFRESH_TOKEN: &str = "aimem-eval-no-refresh";
+
+/// The sandbox copy of a Codex login: `auth.json` with the refresh token
+/// replaced by [`NO_REFRESH_TOKEN`], so Codex cannot refresh (and so
+/// rotate) the user's login. Valid until the earlier of the access token's
+/// expiry and [`REFRESH_AFTER_SECS`] after `last_refresh` (when Codex
+/// would try, and fail, to refresh). An API key in the file is left out
+/// of the copy, and an API-key-only login is refused: eval runs use the
+/// ChatGPT login, never a long-lived key (D55).
+pub fn sandbox_login(raw: &str) -> Result<SandboxLogin, String> {
+    let mut v: Value =
+        serde_json::from_str(raw).map_err(|_| "Codex login file is not JSON".to_owned())?;
+    let valid_until = match v["tokens"]["access_token"].as_str() {
+        Some(access) => {
+            let exp = jwt_exp(access).ok_or("Codex access token has no readable exp")?;
+            let last = v["last_refresh"]
+                .as_str()
+                .and_then(rfc3339_utc_secs)
+                .ok_or("Codex login has no readable last_refresh")?;
+            exp.min(last.saturating_add(REFRESH_AFTER_SECS))
+        }
+        None => {
+            return Err(
+                "Codex login has no ChatGPT tokens (API-key logins are not used for eval)".into(),
+            );
+        }
+    };
+    if let Some(o) = v.as_object_mut() {
+        o.insert("OPENAI_API_KEY".into(), Value::Null);
+    }
+    // `get_mut`, not indexing: indexing would add `"tokens": null`.
+    if let Some(t) = v.get_mut("tokens").and_then(Value::as_object_mut) {
+        t.insert("refresh_token".into(), NO_REFRESH_TOKEN.into());
+    }
+    Ok(SandboxLogin {
+        contents: v.to_string(),
+        valid_until,
+    })
+}
 
 pub fn isolation(root: &Path) -> Isolation {
     let codex_home = root.join(".codex");
@@ -177,6 +226,49 @@ mod tests {
             c.args[c.args.len() - 2..],
             ["--".to_string(), "do it".into()]
         );
+    }
+
+    // {"alg":"none"} . {"exp":1800000000,"sub":"x"} . (no signature)
+    const ACCESS: &str = "eyJhbGciOiJub25lIn0.eyJleHAiOjE4MDAwMDAwMDAsInN1YiI6IngifQ.";
+
+    #[test]
+    fn login_valid_until_the_earlier_of_expiry_and_refresh() {
+        let auth = |last: &str| {
+            serde_json::json!({"auth_mode": "chatgpt", "OPENAI_API_KEY": null,
+                "tokens": {"access_token": ACCESS, "refresh_token": "r"}, "last_refresh": last})
+            .to_string()
+        };
+        // last_refresh 2026-12-03T14:44:07Z = 1796309047; +7d < exp.
+        let l = sandbox_login(&auth("2026-12-03T14:44:07.1Z")).unwrap();
+        assert_eq!(l.valid_until, 1_796_309_047 + REFRESH_AFTER_SECS);
+        let copy: Value = serde_json::from_str(&l.contents).unwrap();
+        assert_eq!(copy["tokens"]["refresh_token"], NO_REFRESH_TOKEN);
+        assert_eq!(copy["tokens"]["access_token"], ACCESS);
+        assert_eq!(copy["last_refresh"], "2026-12-03T14:44:07.1Z");
+        // Refreshed long ago but token still valid: refresh time wins;
+        // refreshed recently: the token's exp wins.
+        let l = sandbox_login(&auth("2027-01-14T00:00:00Z")).unwrap();
+        assert_eq!(l.valid_until, 1_800_000_000);
+    }
+
+    #[test]
+    fn api_keys_are_never_copied_and_bad_logins_are_refused() {
+        let both = serde_json::json!({"OPENAI_API_KEY": "sk-secret",
+            "tokens": {"access_token": ACCESS, "refresh_token": "r"},
+            "last_refresh": "2026-12-03T14:44:07Z"})
+        .to_string();
+        let l = sandbox_login(&both).unwrap();
+        assert!(!l.contents.contains("sk-secret"));
+        for raw in [
+            "sk-secret",
+            r#"{"OPENAI_API_KEY":"sk-secret"}"#,
+            r#"{"OPENAI_API_KEY":null}"#,
+            r#"{"tokens":{"access_token":"secret"},"last_refresh":"2026-12-03T14:44:07Z"}"#,
+            &format!(r#"{{"tokens":{{"access_token":"{ACCESS}"}}}}"#),
+        ] {
+            let e = sandbox_login(raw).unwrap_err();
+            assert!(!e.contains("secret"), "{e}");
+        }
     }
 
     #[test]

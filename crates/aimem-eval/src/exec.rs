@@ -1,5 +1,6 @@
 //! Process execution, injected so the harness logic can be tested (17 §3).
 
+use crate::sandbox::Policy;
 use std::io::{self, Read};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -14,6 +15,8 @@ pub struct ProcSpec {
     pub cwd: PathBuf,
     pub env: Vec<(String, String)>,
     pub timeout: Duration,
+    /// Required by [`crate::sandbox::SandboxExec`]; refused by [`RealExec`].
+    pub sandbox: Option<Policy>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -35,6 +38,13 @@ pub struct RealExec;
 
 impl Exec for RealExec {
     fn run(&self, spec: &ProcSpec) -> io::Result<ProcOutput> {
+        if spec.sandbox.is_some() {
+            // Fail closed: a spec meant for the sandbox never runs bare.
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("{} needs the sandbox (D55)", spec.program),
+            ));
+        }
         let start = Instant::now();
         let mut command = Command::new(&spec.program);
         // Own process group, so a timeout also stops grandchildren (an
@@ -130,6 +140,7 @@ mod tests {
             cwd: std::env::temp_dir(),
             env: vec![("AIMEM_EVAL_TEST".into(), "x".into())],
             timeout: Duration::from_millis(timeout_ms),
+            sandbox: None,
         }
     }
 

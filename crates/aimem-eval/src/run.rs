@@ -2,17 +2,19 @@
 //! the follow-up task (memory off, or with the oracle memory block), then
 //! apply the success check.
 
-use crate::case::{Case, SuccessCheck};
+use crate::case::{CHECKS_PLACEHOLDER, Case, SuccessCheck};
 use crate::checks::{facts_applied, parse_unittest, rubric_score};
 use crate::exec::{Exec, ProcSpec};
 use crate::judge::{fill, judge};
+use crate::login::{Logins, MARGIN};
 use crate::render::oracle_hook_output;
+use crate::sandbox::Policy;
 use aimem_adapters::headless::{HeadlessSpec, RunUsage};
 use aimem_adapters::{claude_code, codex};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -41,8 +43,8 @@ pub struct RunOptions {
     pub rubric_prompt: String,
     /// Extra environment for the agent process.
     pub agent_env: Vec<(String, String)>,
-    /// The user's Codex login file, copied into each run's isolated home.
-    pub codex_auth: Option<PathBuf>,
+    /// The user's logins, copied into each sandboxed run (D55).
+    pub logins: Logins,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -139,44 +141,6 @@ pub fn run_case(
     rec
 }
 
-/// Removes the copied login when the run ends, however it ends.
-struct RemoveOnDrop(Option<PathBuf>);
-
-impl Drop for RemoveOnDrop {
-    fn drop(&mut self) {
-        if let Some(p) = &self.0 {
-            let _ = std::fs::remove_file(p);
-        }
-    }
-}
-
-/// A fresh Codex home for this run (layout from the adapter): created
-/// private, with a private copy of the login, so runs never share state
-/// and nothing the agent does can write back to the user's Codex home.
-fn codex_home(
-    run_dir: &Path,
-    auth: &Path,
-) -> Result<(Vec<(String, String)>, RemoveOnDrop), String> {
-    let iso = codex::headless::isolation(&run_dir.join("home"));
-    let mut b = std::fs::DirBuilder::new();
-    b.recursive(true);
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
-    b.create(&iso.codex_home)
-        .map_err(|e| format!("codex home: {e}"))?;
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
-    let guard = RemoveOnDrop(Some(iso.auth_file.clone()));
-    let mut dst = o
-        .open(&iso.auth_file)
-        .map_err(|e| format!("codex login copy: {e}"))?;
-    let mut src = std::fs::File::open(auth).map_err(|e| format!("codex login: {e}"))?;
-    io::copy(&mut src, &mut dst).map_err(|e| format!("codex login copy: {e}"))?;
-    Ok((iso.env, guard))
-}
-
 fn run_inner(
     exec: &dyn Exec,
     case: &Case,
@@ -191,12 +155,15 @@ fn run_inner(
     let work = run_dir.join("work");
     copy_dir(&case.dir.join("repo"), &work).map_err(|e| format!("copy repo: {e}"))?;
 
+    let mut readable = vec![];
     let hook = match rec.condition {
         Condition::Off => None,
         Condition::Oracle => {
             let path = run_dir.join("oracle-hook-output.json");
             std::fs::write(&path, oracle_hook_output(case)).map_err(|e| e.to_string())?;
-            Some(format!("cat {}", shell_quote(&path.to_string_lossy())))
+            let hook = format!("cat {}", shell_quote(&path.to_string_lossy()));
+            readable.push(path);
+            Some(hook)
         }
     };
     let spec = HeadlessSpec {
@@ -210,16 +177,13 @@ fn run_inner(
         AgentKind::Claude => claude_code::headless::command(&spec),
         AgentKind::Codex => codex::headless::command(&spec),
     };
+    // The sandbox home is an empty tmpfs: no user settings, plugins,
+    // memories or session history, only a read-only login copy (D55).
+    let login = opts
+        .logins
+        .install(rec.agent, run_dir, opts.agent_timeout + MARGIN)?;
     let mut env = opts.agent_env.clone();
-    let _login = match (rec.agent, &opts.codex_auth) {
-        (AgentKind::Codex, Some(auth)) => {
-            let (iso_env, guard) = codex_home(run_dir, auth)?;
-            env.extend(iso_env);
-            guard
-        }
-        (AgentKind::Codex, None) => return Err("codex run needs codex_auth".into()),
-        (AgentKind::Claude, _) => RemoveOnDrop(None),
-    };
+    env.extend(login.env.iter().cloned());
     let out = exec
         .run(&ProcSpec {
             program: cmd.program,
@@ -227,9 +191,15 @@ fn run_inner(
             cwd: work.clone(),
             env,
             timeout: opts.agent_timeout,
+            sandbox: Some(Policy {
+                writable: vec![work.clone()],
+                readable,
+                files: vec![login.file.clone()],
+                network: true,
+            }),
         })
         .map_err(|e| format!("agent did not start: {e}"))?;
-    drop(_login);
+    drop(login);
     let _ = std::fs::write(run_dir.join("agent.stdout"), &out.stdout);
     let _ = std::fs::write(run_dir.join("agent.stderr"), &out.stderr);
     rec.timed_out = out.timed_out;
@@ -261,15 +231,35 @@ fn run_inner(
 
     match &case.success_check {
         SuccessCheck::Tests { command, fact_map } => {
-            copy_dir(&case.dir.join("checks"), &work.join("checks"))
-                .map_err(|e| format!("copy checks: {e}"))?;
+            // The checks are mounted read-only at a path outside `work`.
+            // Nothing is written into, or mounted through, `work`: the agent
+            // controlled it (planted symlinks, or a process racing us).
+            let command: Vec<String> = command
+                .iter()
+                .map(|a| {
+                    if a == CHECKS_PLACEHOLDER {
+                        CHECKS_MOUNT.to_owned()
+                    } else {
+                        a.clone()
+                    }
+                })
+                .collect();
+            let checks = std::path::absolute(case.dir.join("checks"))
+                .map_err(|e| format!("checks dir: {e}"))?;
             let check = exec
                 .run(&ProcSpec {
                     program: command[0].clone(),
                     args: command[1..].to_vec(),
                     cwd: work.clone(),
-                    env: vec![],
+                    // The checks dir is read-only.
+                    env: vec![("PYTHONDONTWRITEBYTECODE".into(), "1".into())],
                     timeout: Duration::from_secs(120),
+                    // Runs agent-written code: no network, sees only work.
+                    sandbox: Some(Policy {
+                        writable: vec![work.clone()],
+                        files: vec![(checks, CHECKS_MOUNT.into())],
+                        ..Policy::default()
+                    }),
                 })
                 .map_err(|e| format!("check did not start: {e}"))?;
             let _ = std::fs::write(
@@ -308,11 +298,18 @@ fn run_inner(
             rec.judge_model = Some(opts.judge_model.clone());
             rec.rubric_prompt = Some(opts.rubric_prompt.clone());
             let validate = |v: &serde_json::Value| rubric_score(criteria, v).map(|_| ());
-            let j =
-                judge(exec, &prompt, &opts.judge_model, &judge_dir, &validate).map_err(|e| {
-                    rec.judge_cost_usd = e.cost_usd;
-                    e.message
-                })?;
+            let j = judge(
+                exec,
+                &prompt,
+                &opts.judge_model,
+                &judge_dir,
+                &opts.logins,
+                &validate,
+            )
+            .map_err(|e| {
+                rec.judge_cost_usd = e.cost_usd;
+                e.message
+            })?;
             let _ = std::fs::write(run_dir.join("judge.json"), j.value.to_string());
             rec.judge_cost_usd = j.usage.cost_usd;
             let (score, met) = rubric_score(criteria, &j.value)?;
@@ -330,17 +327,45 @@ fn run_inner(
 /// Reads `rel` inside `root`, refusing symlinks and anything that
 /// resolves outside `root` (the agent could point the output elsewhere).
 fn read_confined(root: &Path, rel: &str) -> Result<String, String> {
+    // One path component under `root` (a harness-made dir), so no
+    // intermediate symlink can redirect the read.
+    let mut parts = Path::new(rel).components();
+    if !matches!(
+        (parts.next(), parts.next()),
+        (Some(std::path::Component::Normal(_)), None)
+    ) {
+        return Err(format!("{rel} must be a file name in the work dir"));
+    }
     let path = root.join(rel);
     let meta = std::fs::symlink_metadata(&path).map_err(|_| format!("agent wrote no {rel}"))?;
     if !meta.file_type().is_file() {
         return Err(format!("{rel} is not a regular file"));
     }
-    let real = path.canonicalize().map_err(|e| format!("{rel}: {e}"))?;
-    let root = root.canonicalize().map_err(|e| e.to_string())?;
-    if !real.starts_with(&root) {
-        return Err(format!("{rel} resolves outside the work dir"));
+    // Non-blocking, so a FIFO swapped in after the check cannot hang the
+    // harness. Platforms without a known flag value refuse.
+    let nonblock = O_NONBLOCK.ok_or("reading rubric output: O_NONBLOCK unknown here")?;
+    let mut o = std::fs::OpenOptions::new();
+    o.read(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut o, nonblock);
+    #[cfg(not(unix))]
+    let _ = nonblock;
+    let mut f = o.open(&path).map_err(|e| format!("{rel}: {e}"))?;
+    let opened = f.metadata().map_err(|e| format!("{rel}: {e}"))?;
+    if !opened.is_file() {
+        return Err(format!("{rel} is not a regular file"));
     }
-    std::fs::read_to_string(&real).map_err(|e| format!("{rel}: {e}"))
+    // Swapped for a symlink after the check: the opened file differs.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if (opened.dev(), opened.ino()) != (meta.dev(), meta.ino()) {
+            return Err(format!("{rel} changed while being read"));
+        }
+    }
+    let mut text = String::new();
+    io::Read::read_to_string(&mut f, &mut text).map_err(|e| format!("{rel}: {e}"))?;
+    Ok(text)
 }
 
 /// Single-quotes `s` for `sh`.
@@ -349,6 +374,40 @@ pub fn shell_quote(s: &str) -> String {
 }
 
 /// Recursive copy; `dst` must not exist yet. Skips `__pycache__`.
+/// `O_NONBLOCK` where its value is known (no libc dependency).
+#[cfg(all(
+    target_os = "linux",
+    any(
+        target_arch = "x86_64",
+        target_arch = "x86",
+        target_arch = "aarch64",
+        target_arch = "arm",
+        target_arch = "riscv64"
+    )
+))]
+const O_NONBLOCK: Option<i32> = Some(0o4000);
+#[cfg(target_os = "macos")]
+const O_NONBLOCK: Option<i32> = Some(0x4);
+#[cfg(not(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(
+            target_arch = "x86_64",
+            target_arch = "x86",
+            target_arch = "aarch64",
+            target_arch = "arm",
+            target_arch = "riscv64"
+        )
+    )
+)))]
+const O_NONBLOCK: Option<i32> = None;
+
+/// Where the hidden checks are mounted inside the check sandbox: not
+/// under any writable mount.
+pub const CHECKS_MOUNT: &str = "/aimem-checks";
+
+/// Copies a trusted tree (a case's repo or checks) into `dst`.
 pub fn copy_dir(src: &Path, dst: &Path) -> io::Result<()> {
     std::fs::create_dir_all(dst)?;
     for entry in std::fs::read_dir(src)? {
@@ -375,6 +434,26 @@ mod tests {
     use std::cell::RefCell;
     use std::path::PathBuf;
 
+    /// Runs a hidden check for real without the OS sandbox (sandbox.rs
+    /// tests that), pointing it at the checks' host dir instead of the
+    /// mount.
+    fn run_bare(spec: &ProcSpec) -> io::Result<ProcOutput> {
+        let mut bare = spec.clone();
+        for (src, dst) in spec.sandbox.iter().flat_map(|p| &p.files) {
+            let (src, dst) = (src.to_string_lossy(), dst.to_string_lossy());
+            for a in &mut bare.args {
+                if *a == dst {
+                    *a = src.to_string();
+                }
+            }
+        }
+        bare.sandbox = None;
+        crate::exec::RealExec.run(&bare)
+    }
+
+    /// (CODEX_HOME, inside path, host copy contents, host copy mode).
+    type LoginSeen = (Option<String>, PathBuf, String, u32);
+
     /// Fake exec: the "agent" applies a scripted edit; checks run for real
     /// through `sh`-free std::process (python3), judge returns a canned reply.
     struct Fake {
@@ -383,8 +462,9 @@ mod tests {
         judge_reply: String,
         calls: RefCell<Vec<ProcSpec>>,
         agent_timed_out: bool,
-        /// What the agent saw in its Codex home: (names, dir mode, file mode).
-        codex_seen: RefCell<Option<(Vec<String>, u32, u32)>>,
+        /// The login the agent got: (CODEX_HOME, inside path, host copy
+        /// contents, host copy mode).
+        login_seen: RefCell<Option<LoginSeen>>,
     }
 
     fn fake(agent_stdout: &str, edit: Option<(&'static str, &'static str)>, judge: String) -> Fake {
@@ -394,7 +474,7 @@ mod tests {
             judge_reply: judge,
             calls: RefCell::new(vec![]),
             agent_timed_out: false,
-            codex_seen: RefCell::new(None),
+            login_seen: RefCell::new(None),
         }
     }
 
@@ -405,16 +485,20 @@ mod tests {
             let is_agent = (spec.program == "claude" || spec.program == "codex") && !is_judge;
             if is_agent {
                 #[cfg(unix)]
-                if let Some((_, home)) = spec.env.iter().find(|(k, _)| k == "CODEX_HOME") {
+                if let Some((host, inside)) = spec.sandbox.as_ref().and_then(|p| p.files.first()) {
                     use std::os::unix::fs::PermissionsExt;
-                    let home = Path::new(home);
-                    let names = std::fs::read_dir(home)?
-                        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-                        .collect();
-                    let mode =
-                        |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-                    *self.codex_seen.borrow_mut() =
-                        Some((names, mode(home), mode(&home.join("auth.json"))));
+                    let codex_home = spec
+                        .env
+                        .iter()
+                        .find(|(k, _)| k == "CODEX_HOME")
+                        .map(|(_, v)| v.clone());
+                    let mode = std::fs::metadata(host)?.permissions().mode() & 0o777;
+                    *self.login_seen.borrow_mut() = Some((
+                        codex_home,
+                        inside.clone(),
+                        std::fs::read_to_string(host)?,
+                        mode,
+                    ));
                 }
                 if let Some((file, text)) = self.edit {
                     std::fs::write(spec.cwd.join(file), text)?;
@@ -440,7 +524,7 @@ mod tests {
                     ..Default::default()
                 });
             }
-            crate::exec::RealExec.run(spec)
+            run_bare(spec)
         }
     }
 
@@ -469,7 +553,10 @@ mod tests {
             rubric_template: "{{TASK}}|{{CRITERIA}}|{{OUTPUT}}".into(),
             rubric_prompt: "judge/rubric-v0.md@test".into(),
             agent_env: vec![],
-            codex_auth: None,
+            logins: crate::login::test_logins(
+                &std::env::temp_dir().join(format!("aimem-eval-run-logins-{}", std::process::id())),
+                u64::MAX / 1000,
+            ),
         }
     }
 
@@ -514,6 +601,34 @@ mod tests {
         assert!(settings.contains("oracle-hook-output.json"), "{settings}");
         assert!(dir.join("oracle-hook-output.json").is_file());
         assert!(!dir.join("work/checks").exists() || calls.len() == 2);
+        // Agent: network, writes only its work dir, reads the oracle file
+        // and a login copy that is gone after the run.
+        assert_eq!(
+            calls[0].sandbox,
+            Some(Policy {
+                writable: vec![dir.join("work")],
+                readable: vec![dir.join("oracle-hook-output.json")],
+                files: vec![(
+                    dir.join("login/login.json"),
+                    "/home/aimem-eval/.claude/.credentials.json".into()
+                )],
+                network: true,
+            })
+        );
+        assert!(!dir.join("login").exists());
+        // Hidden checks run agent-written code: no network, no login,
+        // checks mounted read-only (never copied into `work`).
+        assert_eq!(
+            calls[1].sandbox,
+            Some(Policy {
+                writable: vec![dir.join("work")],
+                files: vec![(
+                    std::path::absolute(c.dir.join("checks")).unwrap(),
+                    CHECKS_MOUNT.into()
+                )],
+                ..Policy::default()
+            })
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -578,6 +693,13 @@ mod tests {
                 .env
                 .contains(&("AIMEM_INTERNAL".into(), "1".into()))
         );
+        let p = judge_call.sandbox.as_ref().unwrap();
+        assert!(p.network && p.readable.is_empty());
+        // The judge writes only a scratch dir; its artifacts sit beside it.
+        assert_eq!(p.writable, [dir.join("judge/attempt-1/scratch")]);
+        assert_eq!(judge_call.cwd, dir.join("judge/attempt-1/scratch"));
+        assert!(!dir.join("judge/attempt-1/login").exists());
+        assert!(dir.join("judge/attempt-1/stdout.json").is_file());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -663,32 +785,157 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn codex_gets_fresh_private_home_and_login_is_removed() {
+    fn codex_gets_a_private_login_copy_that_is_removed() {
         let c = case("metric-glossary");
         let real = tmp("codex-real");
-        std::fs::write(real.join("auth.json"), "{}").unwrap();
+        let auth =
+            serde_json::json!({"OPENAI_API_KEY": "sk-fake", "last_refresh": "1970-01-12T13:46:40Z",
+            "tokens": {"access_token": crate::login::FAKE_ACCESS, "refresh_token": "real-refresh"}})
+            .to_string();
+        std::fs::write(real.join("auth.json"), &auth).unwrap();
         std::fs::write(real.join("history.jsonl"), "secret").unwrap();
         let codex_out = r#"{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}"#;
         let f = fake(codex_out, None, String::new());
         let mut o = opts();
-        o.codex_auth = Some(real.join("auth.json"));
+        o.logins.codex = Some(real.join("auth.json"));
         let dir = tmp("codex-run");
         let rec = run_case(&f, &c, AgentKind::Codex, Condition::Off, &o, "r7", &dir);
         assert!(rec.valid, "{:?}", rec.error);
-        let (names, dir_mode, file_mode) = f.codex_seen.borrow().clone().unwrap();
-        assert_eq!(names, ["auth.json"]);
-        assert_eq!(dir_mode, 0o700);
-        assert_eq!(file_mode, 0o600);
-        assert!(
-            !dir.join("home/.codex/auth.json").exists(),
-            "login copy removed"
-        );
+        let (codex_home, inside, contents, mode) = f.login_seen.borrow().clone().unwrap();
+        assert_eq!(codex_home.as_deref(), Some("/home/aimem-eval/.codex"));
+        assert_eq!(inside, Path::new("/home/aimem-eval/.codex/auth.json"));
+        // No usable refresh token and no API key in the copy.
+        assert!(contents.contains("aimem-eval-no-refresh"), "{contents}");
+        assert!(!contents.contains("real-refresh") && !contents.contains("sk-fake"));
+        assert_eq!(mode, 0o600);
+        assert!(!dir.join("login").exists(), "login copy removed");
         assert_eq!(
             std::fs::read_to_string(real.join("auth.json")).unwrap(),
-            "{}"
+            auth
         );
         std::fs::remove_dir_all(&dir).unwrap();
         std::fs::remove_dir_all(&real).unwrap();
+    }
+
+    /// With the real sandbox (skipped without bubblewrap unless
+    /// `AIMEM_REQUIRE_BWRAP=1`): the checks run from their read-only mount
+    /// outside `work` and pass on a correct fix, also when the agent left
+    /// `checks` symlinks in `work` (to a host dir, or to a dir in `work`):
+    /// nothing is written through them and `work` is not touched.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn checks_symlink_planted_by_the_agent_is_not_followed() {
+        use crate::sandbox::SandboxExec;
+        let path = std::env::var("PATH").unwrap_or_default();
+        let sx = match SandboxExec::new(crate::exec::RealExec, &path) {
+            Ok(s) => s,
+            Err(e) if std::env::var("AIMEM_REQUIRE_BWRAP").as_deref() == Ok("1") => {
+                panic!("bubblewrap required: {e}")
+            }
+            Err(_) => return,
+        };
+        let c = case("metric-glossary");
+        let dir = tmp("checks-link");
+        let outside = dir.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        /// `checks` in work points at the given target (host path or a
+        /// dir inside work); `planted-link` points inside work.
+        struct Plant<'a>(Option<PathBuf>, &'a dyn Exec);
+        impl Exec for Plant<'_> {
+            fn run(&self, spec: &ProcSpec) -> io::Result<ProcOutput> {
+                if spec.program == "claude" {
+                    if let Some(target) = &self.0 {
+                        std::fs::create_dir(spec.cwd.join("planted-inner"))?;
+                        std::os::unix::fs::symlink(target, spec.cwd.join("checks"))?;
+                        std::os::unix::fs::symlink("planted-inner", spec.cwd.join("planted-link"))?;
+                    }
+                    std::fs::write(spec.cwd.join("perf/api.py"), GLOSSARY_FIX)?;
+                    return Ok(ProcOutput {
+                        code: Some(0),
+                        stdout: CLAUDE_OUT.into(),
+                        ..Default::default()
+                    });
+                }
+                self.1.run(spec)
+            }
+        }
+        let control = run_case(
+            &Plant(None, &sx),
+            &c,
+            AgentKind::Claude,
+            Condition::Off,
+            &opts(),
+            "r10",
+            &dir.join("control"),
+        );
+        assert!(
+            control.success,
+            "{:?}",
+            std::fs::read_to_string(dir.join("control/check.out"))
+        );
+        let rec = run_case(
+            &Plant(Some(outside.clone()), &sx),
+            &c,
+            AgentKind::Claude,
+            Condition::Off,
+            &opts(),
+            "r11",
+            &dir.join("planted"),
+        );
+        assert!(
+            rec.success,
+            "{:?} {:?}",
+            rec.error,
+            std::fs::read_to_string(dir.join("planted/check.out"))
+        );
+        assert_eq!(
+            std::fs::read_dir(&outside).unwrap().count(),
+            0,
+            "wrote outside"
+        );
+        assert_eq!(
+            std::fs::read_dir(dir.join("planted/work/planted-inner"))
+                .unwrap()
+                .count(),
+            0,
+            "wrote through a symlink in work"
+        );
+        assert!(!dir.join("control/work/checks").exists(), "work untouched");
+        // `checks` pointing at a dir inside work (the old mount spot).
+        let inner = run_case(
+            &Plant(Some("planted-inner".into()), &sx),
+            &c,
+            AgentKind::Claude,
+            Condition::Off,
+            &opts(),
+            "r12",
+            &dir.join("inner"),
+        );
+        assert!(inner.success, "{:?}", inner.error);
+        assert_eq!(
+            std::fs::read_dir(dir.join("inner/work/planted-inner"))
+                .unwrap()
+                .count(),
+            0,
+            "wrote through work/checks"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn expiring_login_refuses_the_run_before_the_agent_starts() {
+        let c = case("metric-glossary");
+        let f = fake(CLAUDE_OUT, None, String::new());
+        let mut o = opts();
+        let dir = tmp("expiring");
+        // Valid 10 more minutes; the run needs its timeout plus the margin.
+        o.logins = crate::login::test_logins(&dir.join("logins"), 1_000_000 + 600);
+        o.agent_timeout = Duration::from_secs(15 * 60);
+        let rec = run_case(&f, &c, AgentKind::Claude, Condition::Off, &o, "r9", &dir);
+        assert!(!rec.valid && !rec.success);
+        assert!(rec.error.unwrap().contains("refresh"));
+        assert!(f.calls.borrow().is_empty(), "nothing started");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

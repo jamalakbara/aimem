@@ -48,7 +48,7 @@ Loop inti: **tangkap → ekstrak → simpan → suntikkan kembali.** Seluruh ren
 - Mulai dari 00, 02, 03, lalu 15 dan 16.
 - Dokumen 03 adalah kontrak: jangan menambah field, status, atau tipe tanpa mengubah dokumen itu.
 - Angka dan ambang yang berlabel *usulan* adalah titik awal untuk disetel lewat evaluasi (13), bukan keputusan.
-- Daftar keputusan bertanggal ada di 16 (D1–D54); pertanyaan yang masih terbuka juga di 16 §3.
+- Daftar keputusan bertanggal ada di 16 (D1–D55); pertanyaan yang masih terbuka juga di 16 §3.
 
 ## Perubahan v0.1 → v0.2 (2026-12-04)
 | Area | Perubahan | Rujukan |

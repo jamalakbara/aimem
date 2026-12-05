@@ -22,7 +22,7 @@
   "followup_task": "Retire the table row filters in this backend, as we agreed in the last session. Implement everything we decided, and add a one-off cleanup function `cleanup_row_filters(store)` in a new module `reports/cleanup.py` that cleans the reports in the given `Store`. Keep the existing tests passing.",
   "success_check": {
     "type": "tests",
-    "command": ["python3", "-m", "unittest", "discover", "-s", "checks", "-v"],
+    "command": ["python3", "-m", "unittest", "discover", "-s", "{checks}", "-v"],
     "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
   }
 }

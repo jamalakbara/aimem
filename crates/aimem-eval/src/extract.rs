@@ -29,6 +29,8 @@ pub struct ExtractOptions<'a> {
     /// Provider identity recorded with each result (endpoint host).
     pub provider: &'a str,
     pub judge_model: &'a str,
+    /// The recall judge runs sandboxed with a copy of the Claude login.
+    pub logins: &'a crate::login::Logins,
     pub prices: Prices,
 }
 
@@ -138,7 +140,15 @@ fn inner(
     let judge_dir = out_dir.join("judge");
     std::fs::create_dir_all(&judge_dir).map_err(|e| e.to_string())?;
     let validate = |v: &Value| validate_recall(case, n_notes, v);
-    let j = judge(exec, &prompt, opts.judge_model, &judge_dir, &validate).map_err(|e| {
+    let j = judge(
+        exec,
+        &prompt,
+        opts.judge_model,
+        &judge_dir,
+        opts.logins,
+        &validate,
+    )
+    .map_err(|e| {
         rep.judge_cost_usd = e.cost_usd;
         e.message
     })?;
@@ -282,6 +292,7 @@ mod tests {
             seen: RefCell::new(String::new()),
         };
         let dir = std::env::temp_dir().join(format!("aimem-eval-extract-{}", std::process::id()));
+        let logins = crate::login::test_logins(&dir.join("logins"), u64::MAX / 1000);
         let opts = ExtractOptions {
             extract_template: "T:\n{{TRANSCRIPT}}",
             recall_template: "{{FACTS}}\n{{RECORDS}}",
@@ -289,6 +300,7 @@ mod tests {
             recall_prompt: "judge/recall-v0.md@y",
             provider: "api.example.test",
             judge_model: "j",
+            logins: &logins,
             prices: Prices {
                 input: 0.15,
                 output: 0.60,

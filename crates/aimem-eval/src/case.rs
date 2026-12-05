@@ -7,6 +7,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+/// Stands for the hidden checks dir in a tests command.
+pub const CHECKS_PLACEHOLDER: &str = "{checks}";
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Case {
@@ -61,6 +64,8 @@ pub struct Distractor {
 pub enum SuccessCheck {
     /// Run `command` in the work dir after copying `checks/` into it.
     Tests {
+        /// Run in the work dir; the argument `{checks}` is replaced by
+        /// the read-only checks dir ([`CHECKS_PLACEHOLDER`]).
         command: Vec<String>,
         /// Test name prefix -> fact id, to report which facts were applied.
         fact_map: BTreeMap<String, String>,
@@ -143,6 +148,13 @@ fn validate(c: &Case) -> Result<(), CaseError> {
             if command.is_empty() {
                 return err("empty check command".into());
             }
+            // The checks are mounted outside the agent's work dir (D55);
+            // the command finds them through this placeholder.
+            if !command.iter().any(|a| a == CHECKS_PLACEHOLDER) {
+                return err(format!(
+                    "check command must name the checks dir as {CHECKS_PLACEHOLDER}"
+                ));
+            }
             if fact_map.is_empty() {
                 return err("empty fact_map".into());
             }
@@ -161,10 +173,10 @@ fn validate(c: &Case) -> Result<(), CaseError> {
             if criteria.is_empty() || !(0.0..=1.0).contains(pass_score) {
                 return err("rubric needs criteria and 0 <= pass_score <= 1".into());
             }
-            if !is_plain_relative(output_file) {
-                return err(format!(
-                    "output_file {output_file:?} must be a plain relative path"
-                ));
+            // One file name in the work dir: read without following any
+            // directory the agent controlled (D55).
+            if !is_plain_relative(output_file) || output_file.contains('/') {
+                return err(format!("output_file {output_file:?} must be a file name"));
             }
             let mut seen = HashSet::new();
             for cr in criteria {
@@ -262,14 +274,21 @@ mod tests {
             "portfolio-selected-works",
             "\"BRIEF.md\"",
             "\"../BRIEF.md\"",
-            "plain relative path",
+            "must be a file name",
         );
         rejects(
             "portfolio-selected-works",
             "\"BRIEF.md\"",
             "\"/tmp/BRIEF.md\"",
-            "plain relative path",
+            "must be a file name",
         );
+        rejects(
+            "portfolio-selected-works",
+            "\"BRIEF.md\"",
+            "\"docs/BRIEF.md\"",
+            "must be a file name",
+        );
+        rejects("metric-glossary", "\"{checks}\"", "\"checks\"", "{checks}");
         rejects(
             "portfolio-selected-works",
             "\"weight\": 1,",
