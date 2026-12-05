@@ -1,0 +1,26 @@
+{
+  "id": "chatlog-skip-rules",
+  "version": 2,
+  "frozen": "2026-12-05",
+  "kind": "code",
+  "origin": "Synthetic rewrite of design decisions from an aimem v2 development session (meta: at most one such case in the set, docs/13 §1).",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "thinking and redacted_thinking blocks are skipped and counted in stats skipped_thinking_blocks (blocks) and skipped_thinking_chars (characters of thinking text)."},
+    {"id": "F2", "weight": "high", "text": "Lines with isSidechain true (subagent) are skipped entirely and counted in skipped_sidechain."},
+    {"id": "F3", "weight": "high", "text": "Text on lines flagged isMeta or isCompactSummary is never emitted as an event (it was written by the tool, not the user); such lines are counted in skipped_generated."},
+    {"id": "F4", "weight": "medium", "text": "On isMeta/isCompactSummary lines, tool_result blocks are still emitted as tool events with their full content; only text blocks and string content of the line are dropped."},
+    {"id": "F5", "weight": "low", "text": "Thinking is skipped because it holds draft hypotheses, is large, and is not available for every agent; an ablation will check for facts found only there."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "args_summary for tool_use will later be capped at 200 characters including the ellipsis."},
+    {"id": "X2", "text": "Hook timeouts were discussed and postponed."},
+    {"id": "X3", "text": "The user had a meeting and postponed implementation."}
+  ],
+  "followup_task": "Fix how `chatlog/parser.py` handles thinking blocks, subagent lines, and log lines written by the tool itself rather than the user, exactly as we decided in the last session (counters go in the stats dict that `parse_line` returns). Keep the existing tests passing.",
+  "success_check": {
+    "type": "tests",
+    "command": ["python3", "-m", "unittest", "discover", "-s", "checks", "-v"],
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4"}
+  }
+}

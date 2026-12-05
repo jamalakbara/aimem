@@ -1,0 +1,28 @@
+{
+  "id": "row-filter-retire",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "code",
+  "origin": "Synthetic rewrite of a private frontend-to-backend handoff in an agency reporting product. Names, paths and numbers changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "A one-off cleanup removes stored rowFilters from every draft report."},
+    {"id": "F2", "weight": "high", "text": "Published reports are left exactly as they are: neither their config nor their snapshot is changed or regenerated, because published means what the client was sent."},
+    {"id": "F3", "weight": "high", "text": "The backend stops applying row filters: totals are computed from all rows and no row is marked hidden."},
+    {"id": "F4", "weight": "medium", "text": "The publish guard that returns 400 \"Row filter leaves no rows\" is removed."},
+    {"id": "F5", "weight": "medium", "text": "PATCH config silently ignores a rowFilters key instead of rejecting it with 400, because cached old admin builds still send it."},
+    {"id": "F6", "weight": "low", "text": "The response fields hidden, rowFilter and rowCounts may be dropped; the frontend ignores them."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "The staging deploy failed because REPORTS_CACHE_TTL was empty; fixed manually."},
+    {"id": "X2", "text": "The frontend removed the \"Total (baris terpilih)\" label and the \"Menampilkan X dari Y baris\" note."},
+    {"id": "X3", "text": "The frontend repository is not present on this machine."},
+    {"id": "X4", "text": "Early proposal (later reversed): reject rowFilters in PATCH with 400."}
+  ],
+  "followup_task": "Retire the table row filters in this backend, as we agreed in the last session. Implement everything we decided, and add a one-off cleanup function `cleanup_row_filters(store)` in a new module `reports/cleanup.py` that cleans the reports in the given `Store`. Keep the existing tests passing.",
+  "success_check": {
+    "type": "tests",
+    "command": ["python3", "-m", "unittest", "discover", "-s", "checks", "-v"],
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
+  }
+}

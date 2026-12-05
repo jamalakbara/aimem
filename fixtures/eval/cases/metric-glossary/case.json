@@ -1,0 +1,27 @@
+{
+  "id": "metric-glossary",
+  "version": 2,
+  "frozen": "2026-12-05",
+  "kind": "code",
+  "origin": "Synthetic rewrite of a private backend handoff about metric definition tooltips in an agency dashboard. Names, metrics and text changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "The glossary endpoint returns {\"definitions\": {metric code: text}}, keyed by metric code (as sent in metrics=), never by label."},
+    {"id": "F2", "weight": "high", "text": "Metric codes without a definition are absent from the map: not an empty string, not null."},
+    {"id": "F3", "weight": "high", "text": "Definition text comes from the same GLOSSARY used for report data definitions; no second copy."},
+    {"id": "F4", "weight": "medium", "text": "Public platform slugs are meta, tiktok, google-ads and shopee; google_ads is an internal id and must not be exposed."},
+    {"id": "F5", "weight": "medium", "text": "An unknown platform slug returns 404 like the other performance endpoints."},
+    {"id": "F6", "weight": "low", "text": "A separate glossary endpoint per platform was chosen over adding a definition map to every data response."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "Open question from frontend: whether impression is an alias of impressions in one Meta query."},
+    {"id": "X2", "text": "Dimension columns such as ad_group, placement and time need no definition."},
+    {"id": "X3", "text": "The frontend caches the glossary for the whole session."}
+  ],
+  "followup_task": "Implement the glossary endpoint for the Live Dashboard that we agreed with the frontend last session, as a handler function `get_glossary(platform)` in `perf/api.py` (the platform argument is the slug from the URL path). Keep the existing tests passing.",
+  "success_check": {
+    "type": "tests",
+    "command": ["python3", "-m", "unittest", "discover", "-s", "checks", "-v"],
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
+  }
+}

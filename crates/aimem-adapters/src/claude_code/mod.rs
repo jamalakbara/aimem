@@ -286,5 +286,7 @@ fn truncate_chars(s: &str, max: usize) -> String {
     format!("{}…", &s[..cut])
 }
 
+pub mod headless;
+
 #[cfg(test)]
 mod tests;

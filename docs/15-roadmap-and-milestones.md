@@ -66,6 +66,8 @@ Gerbang kualitas saja membuat G1 bisa terus "hampir". M0 + M1 mencakup banyak ha
 | End-to-end held-out | 1–2 putaran memory-on untuk keputusan G1 | US$25 |
 | Cadangan | Putaran ulang atau salah hitung | US$13 |
 
+*Realisasi pilot (2026-12-05, 13 §7):* 17 run agent lewat langganan (16 disetujui + 1 uji awal), 6 panggilan ekstraksi `gpt-4o-mini` (~US$0,003 ditagih), judge lewat langganan Claude Code. **Terpakai dari X: ~US$0,003.** Biaya ekstraksi per sesi nyata diperkirakan US$0,005–0,018. Run Claude `sonnet` setara API US$0,05–0,09, jauh di bawah syarat US$0,35 di bawah ini.
+
 **Syarat agar anggaran muat:** rata-rata biaya per jalankan agent ≲ US$0,35 (lantai: satu putaran penuh baseline + memory-on ≈ 90 run). Bila pilot menunjukkan > US$0,5: (i) jalankan agent eval lewat langganan (mode headless, memakai kuota; cek ketentuan layanan; `AIMEM_INTERNAL=1` mencegah loop hook), atau (ii) turunkan kasus ke 12, atau (iii) pakai model agent lebih kecil saat iterasi dengan konfirmasi akhir di agent sungguhan. **Aturan ≥ 3 run per kondisi (13 §4.1) tidak diturunkan.**
 
 **Aturan berhenti:** bila di akhir minggu N G1 belum bisa dinilai, atau melewati N+2 minggu, atau **pemakaian anggaran mencapai 80% (US$80) tanpa vonis G1**, pemilik produk memilih **salah satu**: (a) **menyederhanakan cakupan M1** (mis. tanpa injeksi per-prompt, tanpa pindai canggih, satu provider) lalu dinilai ulang dengan batas baru yang ditulis, atau (b) **berhenti**. Tidak ada perpanjangan diam-diam. Pemicu di 80% (bukan 100%) agar pilihan (a) atau (b) masih punya dana untuk dijalankan. Checkpoint mingguan: bila irisan minggu tertentu meleset > 1 minggu, keputusan (a)/(b) diambil saat itu, bukan di akhir.

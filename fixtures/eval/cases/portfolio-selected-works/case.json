@@ -1,0 +1,35 @@
+{
+  "id": "portfolio-selected-works",
+  "version": 1,
+  "frozen": "2026-12-05",
+  "kind": "rubric",
+  "origin": "Synthetic rewrite of a private design-tool session for a personal portfolio site. Names, frames and details changed.",
+  "transcripts": ["transcripts/session-1.jsonl"],
+  "important_facts": [
+    {"id": "F1", "weight": "high", "text": "In the design file the Selected Works section is intentionally flat with no animation; the scroll effect is to be built in code."},
+    {"id": "F2", "weight": "high", "text": "The correct effect is kept as reference frames \"REF · Selected Works motion (dev)\" and \"Dev spec · Selected Works motion\", side by side on page v3 · Hi-fi."},
+    {"id": "F3", "weight": "high", "text": "While scrolling Selected Works, one project fills one screen; the previous or next project must not peek in."},
+    {"id": "F4", "weight": "medium", "text": "The curved scroll effect applies only to Selected Works; Hero, About and Contact scroll normally."},
+    {"id": "F5", "weight": "medium", "text": "The design-tool prototype was janky and lagged, so it is not a reference for smoothness; the code implementation must be checked for smooth scrolling."},
+    {"id": "F6", "weight": "low", "text": "Selected Works shows 3 projects."}
+  ],
+  "distractors": [
+    {"id": "X1", "text": "Screenshots from the agent's browser failed on that machine."},
+    {"id": "X2", "text": "The heading font will be the serif one; the user will fix it personally."},
+    {"id": "X3", "text": "The frames are 80px apart."}
+  ],
+  "followup_task": "Write `BRIEF.md`: a short implementation brief for the developer who will build the Selected Works section of the homepage, based on what we settled for that section in the design file last session. Only write the brief; do not build the site.",
+  "success_check": {
+    "type": "rubric",
+    "output_file": "BRIEF.md",
+    "pass_score": 0.6,
+    "criteria": [
+      {"id": "R1", "fact": "F1", "weight": 3, "text": "Says the Selected Works section in the design file is intentionally static/flat and that the scroll effect must be implemented in code."},
+      {"id": "R2", "fact": "F2", "weight": 3, "text": "Points the developer to the reference frame(s) for the effect (\"REF · Selected Works motion (dev)\" and/or \"Dev spec · Selected Works motion\") as the source of truth."},
+      {"id": "R3", "fact": "F3", "weight": 3, "text": "Requires one project per screen/viewport while scrolling, with no neighbouring project peeking in."},
+      {"id": "R4", "fact": "F4", "weight": 2, "text": "Limits the curved scroll effect to Selected Works only; other homepage sections scroll normally."},
+      {"id": "R5", "fact": "F5", "weight": 2, "text": "Warns that the design-tool prototype was janky/laggy and should not be the smoothness reference, and asks for smooth scrolling to be verified in code."},
+      {"id": "R6", "fact": "F6", "weight": 1, "text": "States that the section contains 3 projects."}
+    ]
+  }
+}

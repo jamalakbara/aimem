@@ -10,3 +10,9 @@ publish = false
 workspace = true
 
 [dependencies]
+aimem-adapters = { path = "../aimem-adapters" }
+aimem-providers = { path = "../aimem-providers" }
+aimem-schema = { path = "../aimem-schema" }
+serde.workspace = true
+serde_json.workspace = true
+wait-timeout.workspace = true
