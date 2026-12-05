@@ -9,14 +9,21 @@
 //!                  [--case ID ...] [--judge-model M]
 //!
 //! `run` starts agents and `extract` calls a paid API: ask first (AGENTS.md).
+//! Every agent, hidden check and judge runs under bubblewrap (Linux only,
+//! D55); without a working `bwrap` both commands refuse to start. Agents
+//! get a private copy of the user's login, and a run is refused (the batch
+//! stops) if that login would need a refresh before the run could end.
 //! Results are appended as JSON lines to `<out>/results.jsonl` and
 //! `<out>/extract.jsonl`, where `<out>` is `--out`, else `$AIMEM_EVAL_DIR`,
 //! else `$XDG_DATA_HOME/aimem/internal/eval` (outside the repo, Q21).
 
-use aimem_eval::case::{Case, load_all};
+use aimem_eval::case::{Case, SuccessCheck, load_all};
 use aimem_eval::exec::RealExec;
 use aimem_eval::extract::{ExtractOptions, Prices, extract_case};
+use aimem_eval::judge::JUDGE_TIMEOUT;
+use aimem_eval::login::{Logins, MARGIN, OutLock, sweep};
 use aimem_eval::run::{AgentKind, Condition, RunOptions, run_case};
+use aimem_eval::sandbox::SandboxExec;
 use aimem_providers::OpenAiCompat;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -24,6 +31,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const REPO_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+const PROVIDER_TIMEOUT: Duration = Duration::from_secs(180);
 
 struct Args(Vec<String>);
 
@@ -80,6 +88,8 @@ fn cases(args: &mut Args) -> Result<Vec<Case>, String> {
         .take("--cases")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(REPO_ROOT).join("fixtures/eval/cases"));
+    // Absolute: case paths are mounted into sandboxes that start elsewhere.
+    let root = std::path::absolute(&root).map_err(|e| format!("{}: {e}", root.display()))?;
     let all = load_all(&root).map_err(|e| e.to_string())?;
     let wanted = args.take_all("--case");
     if wanted.is_empty() {
@@ -111,11 +121,43 @@ fn out_dir(args: &mut Args) -> Result<PathBuf, String> {
     std::path::absolute(&dir).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
-fn stamp() -> String {
-    let t = SystemTime::now()
+fn now_secs() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    format!("{}", t.as_secs())
+        .unwrap_or_default()
+        .as_secs()
+}
+
+fn env_path(var: &str, home_rel: &str) -> PathBuf {
+    std::env::var(var)
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(home_rel))
+}
+
+/// The user's login files (read, never mounted, D55).
+fn logins() -> Logins {
+    Logins {
+        claude: Some(
+            env_path("CLAUDE_CONFIG_DIR", ".claude").join(
+                Path::new(aimem_adapters::claude_code::headless::CREDENTIALS_FILE)
+                    .file_name()
+                    .unwrap_or_default(),
+            ),
+        ),
+        codex: Some(
+            env_path("CODEX_HOME", ".codex").join(aimem_adapters::codex::headless::AUTH_FILE),
+        ),
+        now: now_secs,
+    }
+}
+
+fn sandbox() -> Result<SandboxExec<RealExec>, String> {
+    SandboxExec::new(RealExec, &std::env::var("PATH").unwrap_or_default())
+        .map_err(|e| e.to_string())
+}
+
+fn stamp() -> String {
+    now_secs().to_string()
 }
 
 /// Creates a new directory `<parent>/<stamp>-<name>[-n]` that no other run
@@ -187,7 +229,7 @@ fn run(args: &mut Args) -> Result<bool, String> {
         c => return Err(format!("unknown condition {c:?}")),
     };
     let (rubric_template, rubric_prompt) = prompt("judge/rubric-v0.md")?;
-    let mut opts = RunOptions {
+    let opts = RunOptions {
         model: args.take("--model"),
         reasoning_effort: args.take("--effort"),
         judge_model: args
@@ -203,22 +245,27 @@ fn run(args: &mut Args) -> Result<bool, String> {
         rubric_template,
         rubric_prompt,
         agent_env: vec![],
-        codex_auth: None,
+        logins: logins(),
     };
     let out = out_dir(args)?;
-    if agent == AgentKind::Codex {
-        let real = std::env::var("CODEX_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".codex")
-            });
-        opts.codex_auth = Some(real.join(aimem_adapters::codex::headless::AUTH_FILE));
-    }
     let cases = cases(args)?;
     args.done()?;
+    let exec = sandbox()?;
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let _lock = OutLock::take(&out)?;
+    sweep(&out);
     let mut all_ok = true;
     for case in &cases {
+        // Stop the batch, rather than record invalid runs, when a login
+        // would need a refresh before this run (and its judge) could end.
+        opts.logins.check(agent, opts.agent_timeout + MARGIN)?;
+        if matches!(case.success_check, SuccessCheck::Rubric { .. }) {
+            // The judge starts after the agent and may retry once.
+            opts.logins.check(
+                AgentKind::Claude,
+                opts.agent_timeout + 2 * JUDGE_TIMEOUT + MARGIN,
+            )?;
+        }
         let cond = match condition {
             Condition::Off => "off",
             Condition::Oracle => "oracle",
@@ -231,7 +278,7 @@ fn run(args: &mut Args) -> Result<bool, String> {
             &out.join("runs"),
             &format!("{}-{agent_name}-{cond}", case.id),
         )?;
-        let rec = run_case(&RealExec, case, agent, condition, &opts, &run_id, &dir);
+        let rec = run_case(&exec, case, agent, condition, &opts, &run_id, &dir);
         append(&out.join("results.jsonl"), &rec)?;
         let facts: Vec<String> = rec
             .facts_applied
@@ -286,8 +333,8 @@ fn extract(args: &mut Args) -> Result<bool, String> {
     let cases = cases(args)?;
     args.done()?;
     let key = std::fs::read_to_string(&key_file).map_err(|e| format!("{key_file}: {e}"))?;
-    let provider = OpenAiCompat::new(&base_url, &key, &model, Duration::from_secs(180))
-        .map_err(|e| e.to_string())?;
+    let provider =
+        OpenAiCompat::new(&base_url, &key, &model, PROVIDER_TIMEOUT).map_err(|e| e.to_string())?;
     let host = base_url
         .trim_start_matches("https://")
         .split('/')
@@ -296,6 +343,8 @@ fn extract(args: &mut Args) -> Result<bool, String> {
         .to_owned();
     let (extract_template, extract_prompt) = prompt("extract/v0.md")?;
     let (recall_template, recall_prompt) = prompt("judge/recall-v0.md")?;
+    let logins = logins();
+    let exec = sandbox()?;
     let opts = ExtractOptions {
         extract_template: &extract_template,
         recall_template: &recall_template,
@@ -303,13 +352,21 @@ fn extract(args: &mut Args) -> Result<bool, String> {
         recall_prompt: &recall_prompt,
         provider: &host,
         judge_model: &judge_model,
+        logins: &logins,
         prices,
     };
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let _lock = OutLock::take(&out)?;
+    sweep(&out);
     let mut all_ok = true;
     for case in &cases {
+        // The recall judge runs after the provider call and may retry once.
+        logins.check(
+            AgentKind::Claude,
+            PROVIDER_TIMEOUT + 2 * JUDGE_TIMEOUT + MARGIN,
+        )?;
         let (_, dir) = unique_dir(&out.join("extract"), &case.id)?;
-        let rep = extract_case(&provider, &RealExec, case, &opts, &dir);
+        let rep = extract_case(&provider, &exec, case, &opts, &dir);
         append(&out.join("extract.jsonl"), &rep)?;
         println!(
             "{:26} model={} in={} out={} cost=${:.5} notes={} recall_high={:?} recall_all={:?} unmatched={:?} judge=${:?}{}",

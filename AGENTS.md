@@ -3,10 +3,10 @@
 Versi minimal (D48). Aturan lengkap ada di [docs/19-working-agreements.md](docs/19-working-agreements.md); file ini hanya merangkum yang tidak boleh terlewat. Diperbarui di akhir M0.
 
 ## Status
-Proyek baru (v2) di branch `development`, tahap **M0, minggu 1** (lihat [docs/15](docs/15-roadmap-and-milestones.md)). Dokumen v0.2 disetujui (D49). Ada kerangka Cargo workspace (stub sesuai 17 §2), CI, kerangka `aimem-hook` yang fail-open, dan pembaca transkrip Claude Code (`aimem-adapters::claude_code`) dengan fixture sintetis, serta pilot eval (`aimem-eval`, 4 kasus sintetis di `fixtures/eval/`, prompt di `prompts/`, hasil di docs/13 §7); belum ada logika produk lain. `main` menyimpan aimem v1 dan tidak boleh diubah oleh pekerjaan v2.
+Proyek baru (v2) di branch `development`, tahap **M0, minggu 2** (lihat [docs/15](docs/15-roadmap-and-milestones.md)). Dokumen v0.2 disetujui (D49). Ada kerangka Cargo workspace (stub sesuai 17 §2), CI, kerangka `aimem-hook` yang fail-open, dan pembaca transkrip Claude Code (`aimem-adapters::claude_code`) dengan fixture sintetis, serta pilot eval (`aimem-eval`, 4 kasus sintetis di `fixtures/eval/`, prompt di `prompts/`, hasil di docs/13 §7) yang menjalankan setiap agent, tes, dan judge di sandbox bubblewrap (D55); belum ada logika produk lain. `main` menyimpan aimem v1 dan tidak boleh diubah oleh pekerjaan v2.
 
 ## Baca dulu
-`docs/README.md`, `00`, `02`, `03`, dokumen untuk area yang disentuh, lalu `15` (milestone paling awal yang belum selesai) dan `16` (keputusan D1–D54 dan pertanyaan terbuka). Pertanyaan terbuka: pakai default yang tercantum, dan catat pilihan di PR.
+`docs/README.md`, `00`, `02`, `03`, dokumen untuk area yang disentuh, lalu `15` (milestone paling awal yang belum selesai) dan `16` (keputusan D1–D55 dan pertanyaan terbuka). Pertanyaan terbuka: pakai default yang tercantum, dan catat pilihan di PR.
 
 ## Yang tidak boleh dilanggar
 1. **`docs/03` adalah kontrak.** Jangan menambah tipe, status, atau field tanpa mengubah 03 di PR yang sama.

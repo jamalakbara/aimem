@@ -41,6 +41,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      # The eval sandbox tests run for real on Linux (D55). Ubuntu 24.04
+      # runners block unprivileged user namespaces through AppArmor; lift
+      # that on the throwaway runner only.
+      - name: bubblewrap (eval sandbox, D55)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          echo "AIMEM_REQUIRE_BWRAP=1" >> "$GITHUB_ENV"
       - name: test
         run: cargo test --workspace --locked
       # Informational only: shared CI runners are too noisy to gate on.

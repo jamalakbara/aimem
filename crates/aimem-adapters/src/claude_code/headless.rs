@@ -1,6 +1,6 @@
 //! `claude -p` for evaluation runs (see [`crate::headless`]).
 
-use crate::headless::{HeadlessCommand, HeadlessSpec, RunUsage};
+use crate::headless::{HeadlessCommand, HeadlessSpec, RunUsage, SandboxLogin};
 use serde_json::{Value, json};
 
 /// Tools an eval run may use without a permission prompt.
@@ -41,6 +41,35 @@ fn settings(spec: &HeadlessSpec) -> Value {
         ]}]}}),
         None => json!({}),
     }
+}
+
+/// The login file, relative to `HOME` (Linux; macOS keeps it in the
+/// Keychain, where eval runs are not supported, D55).
+pub const CREDENTIALS_FILE: &str = ".claude/.credentials.json";
+
+/// The sandbox copy of a Claude Code login: only the `claudeAiOauth`
+/// entry without its refresh token. MCP server tokens in the same file
+/// stay out of the run, and Claude Code cannot refresh (and so rotate)
+/// the user's login; it runs on the access token alone.
+pub fn sandbox_login(raw: &str) -> Result<SandboxLogin, String> {
+    let v: Value =
+        serde_json::from_str(raw).map_err(|_| "Claude login file is not JSON".to_owned())?;
+    let oauth = &v["claudeAiOauth"];
+    if !oauth["accessToken"].is_string() {
+        return Err("Claude login has no claudeAiOauth.accessToken".into());
+    }
+    let expires_ms = oauth["expiresAt"]
+        .as_u64()
+        .ok_or("Claude login has no claudeAiOauth.expiresAt")?;
+    let mut oauth = oauth.clone();
+    if let Some(o) = oauth.as_object_mut() {
+        o.remove("refreshToken");
+        o.remove("refreshTokenExpiresAt");
+    }
+    Ok(SandboxLogin {
+        contents: json!({"claudeAiOauth": oauth}).to_string(),
+        valid_until: expires_ms / 1000,
+    })
 }
 
 /// Reads the single JSON result printed by `--output-format json`.
@@ -124,6 +153,31 @@ mod tests {
         assert_eq!(u.model.as_deref(), Some("claude-sonnet-x"));
         assert!(!u.is_error);
         assert_eq!(u.final_text.as_deref(), Some("done"));
+    }
+
+    #[test]
+    fn sandbox_login_keeps_only_the_claude_oauth_entry() {
+        let raw = r#"{"claudeAiOauth":{"accessToken":"a","refreshToken":"r","expiresAt":1800000000123},
+            "mcpOAuth":{"slack|x":{"accessToken":"mcp-secret"}}}"#;
+        let l = sandbox_login(raw).unwrap();
+        assert_eq!(l.valid_until, 1_800_000_000);
+        let v: Value = serde_json::from_str(&l.contents).unwrap();
+        assert_eq!(v["claudeAiOauth"]["accessToken"], "a");
+        assert_eq!(v.as_object().unwrap().len(), 1);
+        assert!(!l.contents.contains("mcp-secret"));
+        assert!(v["claudeAiOauth"].get("refreshToken").is_none());
+    }
+
+    #[test]
+    fn sandbox_login_errors_never_echo_the_file() {
+        for raw in [
+            "secret-not-json",
+            r#"{"claudeAiOauth":{"accessToken":"secret"}}"#,
+            r#"{"other":"secret"}"#,
+        ] {
+            let e = sandbox_login(raw).unwrap_err();
+            assert!(!e.contains("secret"), "{e}");
+        }
     }
 
     #[test]

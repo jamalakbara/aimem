@@ -10,7 +10,7 @@ cases/<id>/
   transcripts/<n>.dialogue.json  sumber dialog ringkas (diedit manusia)
   transcripts/<n>.jsonl          transkrip format Claude Code 2.1.335, dibuat dari dialog
   repo/                        keadaan awal repo yang diberikan ke agent
-  checks/                      tes tersembunyi (hanya kasus `code`), disalin setelah agent selesai
+  checks/                      tes tersembunyi (hanya kasus `code`), di-mount baca saja setelah agent selesai, di luar folder kerja agent; `command` menyebut foldernya sebagai `{checks}` (D55)
 ```
 
 `case.json`:
@@ -48,6 +48,6 @@ cargo run -p aimem-eval -- run --agent claude|codex --condition off|oracle [--ca
 cargo run -p aimem-eval -- extract --base-url ... --api-key-file ... --model ... --price-in ... --price-out ...
 ```
 
-`run` menjalankan agent (kuota langganan) dan `extract` memanggil API berbayar, jadi **minta persetujuan dulu** (AGENTS.md). Hasil ditulis di luar repo, ke `$AIMEM_EVAL_DIR`; bawaannya `$XDG_DATA_HOME/aimem/internal/eval`.
+`run` menjalankan agent (kuota langganan) dan `extract` memanggil API berbayar, jadi **minta persetujuan dulu** (AGENTS.md). Keduanya butuh Linux dengan `bwrap` (bubblewrap): setiap agent, tes tersembunyi, dan judge berjalan di sandbox tanpa akses ke home pengguna, dengan salinan login tanpa refresh token (D55). Bila token akses Claude Code atau Codex tidak bertahan sampai run selesai, batch berhenti; pakai agent itu sekali supaya loginnya diperbarui, lalu ulangi. Hasil ditulis di luar repo, ke `$AIMEM_EVAL_DIR`; bawaannya `$XDG_DATA_HOME/aimem/internal/eval`.
 
 Kondisi `oracle` menyuntikkan semua `important_facts` lewat hook `SessionStart` sebagai blok `<aimem-memory>`. Ini batas atas manfaat memory: kalau `oracle` tidak membantu, kasusnya perlu diganti.
