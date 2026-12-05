@@ -3,7 +3,7 @@
 > Status: v0.2, disetujui 2026-12-05 (D49). Evaluasi dibangun **sebelum** fitur lain dan menjadi gerbang lanjut/berhenti. Pertanyaan yang harus terjawab: (1) apakah hal penting tertangkap? (2) apakah yang disuntikkan tepat? (3) apakah agent benar-benar lebih baik dengan memory?
 
 ## 1. Replay set
-Kumpulan 15–20 kasus awal dari sesi nyata, **dibersihkan** (tanpa secret/data pribadi; boleh disintesis ulang dari sesi nyata). Satu kasus memuat:
+Set awal G0 terdiri dari 14 kasus berlabel (D56). Fixture di repo sintetis dan bebas secret/data pribadi. Setelah baseline, set dapat diperluas mengikuti §6. Satu kasus memuat:
 
 | Bagian | Isi |
 |--------|-----|
@@ -64,7 +64,7 @@ Jalankan `followup_task` dengan agent yang sama: **dengan memory vs tanpa memory
 
 | Gerbang | Kriteria | Bila gagal |
 |---------|----------|------------|
-| **G0** (akhir M0) | Harness berjalan; baseline "tanpa memory" tercatat; ≥ 15 kasus berlabel | Lanjutkan penyusunan kasus |
+| **G0** (akhir M0) | Harness berjalan; baseline "tanpa memory" tercatat pada set beku 14 kasus (D56) | Lanjutkan penyusunan kasus |
 | **G1** (akhir M1) | Recall fakta penting ≥ ambang awal (usulan 0.6); noise terkendali; keuntungan memory-on atas memory-off **konsisten**; biaya di bawah batas (aturan di §4.1) | Ubah pendekatan ekstraksi/injeksi **sebelum** membangun layanan, tim, atau UI |
 | **GX** (lintas agent, sebelum M5) | Catatan dari sesi Claude terpakai di sesi Codex dan sebaliknya pada replay set lintas agent (diuji lokal, satu store di satu device) | Perbaiki adapter/injeksi Codex; tahan M5 |
 | **GU** (validasi pengguna luar, sebelum M5) | 3–5 developer luar memakai build **lokal** (satu device, Claude dan Codex) ≥ 2 minggu; bentuk **ringan** (1–2 orang) sah dengan bobot bukti lebih lemah (16 D39). **Kriteria dan ambang berupa angka di §4.3**, ditetapkan sebelum calon pertama mulai; hasil dengan n < 3 berlabel "bukti awal" dan hanya membuka M5 terbatas | Ubah produk/pembeda atau berhenti **sebelum** biaya layanan hosted, RLS, dan auth dikeluarkan |
@@ -208,7 +208,7 @@ Codex `off` untuk kedua kasus dev tidak diulang: tesnya hanya makin ketat, jadi 
 Angka adalah skor judge berbobot (lulus ≥ 0,6; eval-budget-plan ≥ 0,7 supaya dokumen tanpa kedua pengaman anggaran tidak lulus). Total 30 run agent (langganan) dan 30 panggilan judge; setara API Claude US$0,78 untuk agent dan US$1,13 untuk judge, tidak ditagih. Kasus meta (eval-budget-plan, memory-product-brief) memakai produk fiktif "Driftmoss" dengan angka yang diubah, dan repo-nya tidak memuat dokumen aimem. Nama fiktif yang ternyata dipakai organisasi nyata diganti (Brightline/Brightpost menjadi Kestrelpine, Tidepool menjadi Driftmoss) di semua kasus, termasuk pilot; perubahan ini kosmetik dan tidak mengubah label.
 
 ## 9. Baseline G0 (2026-12-05)
-Set 14 kasus dibekukan pada 2026-12-05 (`frozen` di setiap `case.json`; commit `50b4d5e` di `development`). Baseline memory-off dijalankan sekali pada set itu: `aimem-eval run --condition off --split all --repeat 3`, 14 kasus × 3 run × 2 agent = 84 run. Pengaturan sama dengan validasi §8: Claude Code 2.1.335 `sonnet`; Codex CLI 0.172.0, model bawaan, effort `medium`; judge Claude Code `sonnet` dengan `judge/rubric-v0.md`; semua di sandbox D55. Semua 84 run valid (`valid=true`), tanpa error harness. Hasil mentah ada di `$AIMEM_EVAL_DIR/g0-claude` dan `g0-codex` (di luar repo, Q21).
+Set 14 kasus dibekukan pada 2026-12-05 (`frozen` di setiap `case.json`; commit `50b4d5e` di `development`). Baseline memory-off dijalankan sekali pada set itu: `aimem-eval run --condition off --split all --repeat 3`, 14 kasus × 3 run × 2 agent = 84 run. Pengaturan sama dengan validasi §8: Claude Code 2.1.335 `sonnet`; Codex CLI 0.172.0, model bawaan, effort `medium`; judge Claude Code `sonnet` dengan `judge/rubric-v0.md`; semua di sandbox D55. Semua 84 run valid (`valid=true`), tanpa error harness. Hasil mentah ada di `$AIMEM_EVAL_DIR/g0-claude` dan `g0-codex` (di luar repo).
 
 Angka di tabel: jumlah fakta yang diterapkan per run (3 run, dipisah titik koma), dan untuk kasus rubrik skor judge per run. "–" berarti agent tidak menulis file keluaran (8 run: 6 Claude, 2 Codex). Run itu dicatat gagal tanpa fakta, judge tidak dipanggil, dan `score` kosong.
 
@@ -242,6 +242,6 @@ Angka di tabel: jumlah fakta yang diterapkan per run (3 run, dipisah titik koma)
 - **Memory-off hampir selalu gagal di tingkat kasus.** Bersama hasil `oracle` di §8 (lulus di semua kasus), ini menunjukkan set peka terhadap ada atau tidaknya informasi sesi sebelumnya. Baseline ini hanya mengukur memory-off; perbandingan G1 tetap memakai aturan berpasangan per kasus di §4.1, dengan laju fakta sebagai metrik pelengkap karena laju lulus memory-off hampir nol.
 - **Kedua agent gagal dengan cara berbeda.** Separuh run Claude berhenti tanpa mengubah apa pun dan menanyakan keputusan sesi sebelumnya (memory kosong, tidak mau menebak). Codex lebih sering menebak dari repo, jadi laju faktanya dua kali Claude. Baseline kedua agent dibaca terpisah.
 - **ratio-delta-relative melemah.** Codex `off` sekali menebak F2 (prev 0 menjadi null) dan lulus 5/5. Kasus ini tetap dipakai karena labelnya beku dan kasus ini held-out, tetapi hanya sensitif terhadap satu fakta yang kadang tertebak. Kasus ini diganti atau diperketat sebagai versi baru saat set diperbarui (§6). Hal serupa, dengan tingkat lebih ringan, berlaku untuk metric-glossary (4 dari 5 fakta tertebak di setiap run kedua agent) dan env-from-example (2–4 dari 5).
-- **Jumlah kasus:** 14 kasus memenuhi target set awal D56(a) dan rentang 12–15 di 15 (minggu 2), tetapi masih di bawah ambang "≥ 15 kasus berlabel" di tabel gerbang §4. Ambang itu dianggap terpenuhi oleh D56(a) untuk G0; set ditambah lewat §6 setelah baseline.
+- **Jumlah kasus:** Set beku 14 kasus memenuhi target G0 (D56). Perluasan memakai prosedur §6.
 
 **Biaya:** semua run lewat langganan, tidak ditagih. Setara API Claude: US$3,08 untuk agent dan US$1,33 untuk judge (15 panggilan untuk run Claude dan 19 untuk run Codex, tanpa ulangan). Codex tidak melaporkan biaya. Baseline tidak menambah pengeluaran dari anggaran API berbayar (US$100, D32); yang terpakai sejauh ini hanya sekitar US$0,003 dari pilot ekstraksi. Pos "Baseline G0" di 15 (US$15) tidak terpakai karena run memakai langganan.

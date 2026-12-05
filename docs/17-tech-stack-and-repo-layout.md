@@ -1,6 +1,6 @@
 # 17 — Tech stack dan struktur repo
 
-> Status: v0.2, disetujui 2026-12-05 (D49) (2026-12-04). **Bahasa diputuskan: Rust untuk seluruh proyek (D34, Jalur B).** Pilihan pustaka konkret di bawah masih usulan dan butuh verifikasi di M0; perubahan dicatat di 16.
+> Status: v0.2, disetujui 2026-12-05 (D49) (2026-12-04). **Bahasa diputuskan: Rust untuk seluruh proyek (D34, Jalur B).** Hasil verifikasi pustaka M0 dicatat di §1.3 dan D59.
 
 ## 1. Stack
 
@@ -13,8 +13,8 @@
 | Server hosted | `tokio` + `axum` | Dipilih saat M5 |
 | Klien HTTP (LLM, embedding) | `reqwest` (rustls) | Tidak ada SDK resmi untuk API LLM; dibungkus `LLMProvider` (07 §1) |
 | DB lokal | `rusqlite` dengan SQLite bawaan (`bundled`) | **Terverifikasi M0 (2026-12-05):** FTS5 aktif pada `rusqlite` 0.43.0 bundled (SQLite 3.54.1), lihat 16 Q16 |
-| DB hosted | Postgres + ekstensi vektor | Klien: `sqlx` atau `tokio-postgres`, dan crate pgvector (**verifikasi** kematangan; pilih di M5) |
-| MCP | SDK Rust (`rmcp`) **atau** implementasi JSON-RPC stdio sendiri yang kecil | **Verifikasi M0** kematangan SDK; protokolnya sederhana sehingga implementasi sendiri layak sebagai cadangan |
+| DB hosted | Postgres + ekstensi vektor | Klien: `sqlx` atau `tokio-postgres`, dan crate `pgvector` (diverifikasi di §1.3; pilih klien di M5) |
+| MCP | SDK Rust resmi (`rmcp`) | Kandidat utama M4 untuk stdio (§1.3). JSON-RPC stdio sendiri tetap cadangan |
 | ID, hash | `ulid`; SHA-256 untuk `turn_key` dan `content_fingerprint` (03 §6) | |
 | Antrean ingest | Antrean berbasis Postgres dulu | Hindari infrastruktur tambahan di awal |
 | Object store | S3-kompatibel | Transkrip sementara |
@@ -46,6 +46,12 @@ Walau seluruhnya Rust, kontrak antar-komponen tidak boleh bergantung pada tipe R
 - Skema 03 diekspor sebagai **JSON Schema** (`schemars`), dan skema itu yang menjadi acuan di dokumen/tes.
 - Format spool (JSONL), `turn_key`, dan normalisasi teks (03 §6) punya **vektor uji berupa data JSON**, bukan hanya tes Rust.
 - Protokol hook (stdin JSON → stdout) dan API HTTP terdokumentasi terpisah dari kode.
+
+### 1.3 Verifikasi pustaka M0 (D59)
+
+- **MCP.** SDK resmi `rmcp` menyediakan transport stdio (`transport-io`), registrasi tool, dan contoh server di Tokio. Ini mencakup kebutuhan protokol `aimem-mcp`. Uji handshake, daftar tool, dan pemanggilan tool dari Claude Code dan Codex di M4. [Dokumentasi SDK](https://rust.sdk.modelcontextprotocol.io/) · [Contoh upstream](https://github.com/modelcontextprotocol/rust-sdk)
+- **Postgres.** Crate `pgvector` menyediakan tipe `Vector` untuk SQLx dan Rust-Postgres. Ekstensi Postgres mendukung jarak kosinus dan indeks HNSW. Pilih klien dan uji migrasi, round-trip vektor, dan kueri berfilter workspace di M5. [Crate Rust](https://github.com/pgvector/pgvector-rust) · [Ekstensi Postgres](https://github.com/pgvector/pgvector)
+- Verifikasi M0 memakai dokumentasi dan contoh upstream. Integrasi dan versi dependensi ditetapkan saat implementasi M4/M5.
 
 ## 2. Struktur repo (usulan)
 
