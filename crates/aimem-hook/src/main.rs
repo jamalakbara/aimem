@@ -13,7 +13,7 @@ fn main() -> ExitCode {
             .skip(1)
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        let _ = aimem_hook::run(&args, internal, io::stdin().lock(), io::stdout().lock());
+        let _ = aimem_hook::run(&args, internal, io::stdout().lock());
     });
     ExitCode::SUCCESS
 }

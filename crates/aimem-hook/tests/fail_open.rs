@@ -4,6 +4,11 @@
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+/// Generous bound for "returned promptly" on slow CI machines; the real
+/// budget is far smaller (docs/11 §1).
+const PROMPT: Duration = Duration::from_secs(2);
 
 const HOOK: &str = env!("CARGO_BIN_EXE_aimem-hook");
 
@@ -68,7 +73,7 @@ fn empty_stdin() {
 
 #[test]
 fn oversized_stdin() {
-    let big = vec![b'x'; (aimem_hook::MAX_STDIN_BYTES as usize) + 4096];
+    let big = vec![b'x'; 16 * 1024 * 1024];
     assert_silent_success(&run(&[], &big, false));
 }
 
@@ -131,4 +136,54 @@ fn probe_reports_matches() {
     );
     assert_eq!(out.status.code(), Some(0));
     assert_eq!(String::from_utf8_lossy(&out.stdout), "matches=1\n");
+}
+
+#[test]
+fn stdin_left_open_does_not_block() {
+    let mut child = Command::new(HOOK)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env_remove("AIMEM_INTERNAL")
+        .spawn()
+        .unwrap();
+    // Keep the write end open (no EOF) while the hook runs.
+    let stdin = child.stdin.take().unwrap();
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert_eq!(status.code(), Some(0));
+            break;
+        }
+        if start.elapsed() > PROMPT {
+            let _ = child.kill();
+            panic!("hook blocked on an open stdin");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop(stdin);
+    let out = child.wait_with_output().unwrap();
+    assert!(out.stdout.is_empty() && out.stderr.is_empty());
+}
+
+#[test]
+fn probe_locked_cache_is_skipped_not_waited_on() {
+    let dir = tmp_dir("locked");
+    let db = fts_db(&dir);
+    let lock = rusqlite::Connection::open(&db).unwrap();
+    lock.execute_batch("BEGIN EXCLUSIVE; INSERT INTO records_fts VALUES ('x', 'y');")
+        .unwrap();
+    let start = Instant::now();
+    let out = run(
+        &["__probe-fts", db.to_str().unwrap(), "alpha"],
+        b"{}",
+        false,
+    );
+    let elapsed = start.elapsed();
+    lock.execute_batch("ROLLBACK;").unwrap();
+    assert_silent_success(&out);
+    assert!(
+        elapsed < PROMPT,
+        "hook waited {elapsed:?} on a locked cache"
+    );
 }

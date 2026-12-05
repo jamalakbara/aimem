@@ -9,17 +9,23 @@
 //! subcommand exists only to measure start time with SQLite + one FTS5 query
 //! (docs/15, D35) and is replaced by the real cache reader in M1.
 
-use std::io::{self, Read, Write};
+//!
+//! stdin is deliberately not read yet: a read can block for as long as the
+//! caller keeps the pipe open. M1 adds bounded, time-limited input reading
+//! together with the first real event.
 
-/// Upper bound on hook input read from stdin. Hook payloads are small JSON
-/// metadata; anything larger is drained up to this limit and ignored.
-pub const MAX_STDIN_BYTES: u64 = 8 * 1024 * 1024;
+use std::io::{self, Write};
+use std::time::Duration;
 
 /// Hidden measurement subcommand (not a stable interface).
 pub const PROBE_FTS: &str = "__probe-fts";
 
 /// Maximum rows the probe fetches, mirroring a small briefing lookup.
 pub const PROBE_LIMIT: i64 = 5;
+
+/// A locked cache is skipped, never waited on (fail-open, docs/11 §1).
+/// rusqlite's default busy timeout is 5 s.
+pub const CACHE_BUSY_TIMEOUT: Duration = Duration::ZERO;
 
 #[derive(Debug)]
 pub enum HookError {
@@ -43,16 +49,14 @@ impl From<rusqlite::Error> for HookError {
 /// Runs one hook invocation. `args` excludes the program name.
 ///
 /// Callers must treat every `Err` as "do nothing" and still exit 0.
-pub fn run<R: Read, W: Write>(
+pub fn run<W: Write>(
     args: &[String],
     internal_session: bool,
-    stdin: R,
     mut stdout: W,
 ) -> Result<(), HookError> {
     if internal_session {
         return Ok(());
     }
-    drain(stdin)?;
     match args.first().map(String::as_str) {
         Some(PROBE_FTS) => {
             let [_, db, query] = args else {
@@ -67,10 +71,6 @@ pub fn run<R: Read, W: Write>(
     }
 }
 
-fn drain<R: Read>(stdin: R) -> io::Result<()> {
-    io::copy(&mut stdin.take(MAX_STDIN_BYTES), &mut io::sink()).map(|_| ())
-}
-
 /// Opens a read-only SQLite cache and runs one ranked FTS5 query.
 /// Returns the number of rows fetched (at most [`PROBE_LIMIT`]).
 pub fn probe_fts(db: &str, query: &str) -> Result<usize, HookError> {
@@ -79,6 +79,7 @@ pub fn probe_fts(db: &str, query: &str) -> Result<usize, HookError> {
         db,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
+    conn.busy_timeout(CACHE_BUSY_TIMEOUT)?;
     let mut stmt = conn.prepare(
         "SELECT title, body FROM records_fts WHERE records_fts MATCH ?1 ORDER BY rank LIMIT ?2",
     )?;
@@ -104,27 +105,21 @@ mod tests {
     #[test]
     fn no_event_handling_yet_prints_nothing() {
         let mut out = Vec::new();
-        run(&[], false, &b"{\"hook_event_name\":\"Stop\"}"[..], &mut out).unwrap();
+        run(&[], false, &mut out).unwrap();
         assert!(out.is_empty());
     }
 
     #[test]
-    fn internal_session_is_skipped_without_reading_stdin() {
-        struct Panics;
-        impl Read for Panics {
-            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
-                panic!("stdin must not be read for internal sessions")
-            }
-        }
+    fn internal_session_is_skipped() {
         let mut out = Vec::new();
-        run(&args(&[PROBE_FTS, "x", "y"]), true, Panics, &mut out).unwrap();
+        run(&args(&[PROBE_FTS, "x", "y"]), true, &mut out).unwrap();
         assert!(out.is_empty());
     }
 
     #[test]
     fn probe_usage_error_is_an_error_not_a_panic() {
         let mut out = Vec::new();
-        let r = run(&args(&[PROBE_FTS]), false, &b""[..], &mut out);
+        let r = run(&args(&[PROBE_FTS]), false, &mut out);
         assert!(matches!(r, Err(HookError::Usage(_))));
     }
 

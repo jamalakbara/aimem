@@ -29,6 +29,7 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: dependency rules (docs/17 §3)
+        shell: bash
         run: scripts/check-deps.sh
 
   test:
@@ -45,6 +46,9 @@ jobs:
       # Informational only: shared CI runners are too noisy to gate on.
       # The D35 number is measured on a developer machine (docs/16 Q16).
       - name: hook start (report)
+        # Explicit bash: -eo pipefail, so a failing bench is not hidden by tee.
+        shell: bash
+        timeout-minutes: 10
         run: |
           cargo build --release --locked -p aimem-hook -p hook-bench
           target/release/hook-bench --runs 50 | tee -a "$GITHUB_STEP_SUMMARY"
