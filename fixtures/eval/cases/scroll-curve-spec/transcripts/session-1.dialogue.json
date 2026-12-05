@@ -16,7 +16,7 @@
     "command": "git status && git log --oneline --stat -5",
     "description": "Show working tree status and recent commits"
    },
-   "result": "On branch main\nnothing to commit, working tree clean\nb71e0c4 motion: add clamp and mix helpers\n portfolio/motion.py     | 17 +++++++++++++++++\n tests/test_motion.py    | 15 +++++++++++++++\n 2 files changed, 32 insertions(+)\n5d2a9f3 chore: start arka-motion sandbox\n README.md               | 12 ++++++++++++\n portfolio/__init__.py   |  1 +\n 2 files changed, 13 insertions(+)"
+   "result": "On branch main\nnothing to commit, working tree clean\nb71e0c4 motion: add clamp and mix helpers\n portfolio/motion.py     | 15 +++++++++++++++\n tests/test_motion.py    | 15 +++++++++++++++\n 2 files changed, 30 insertions(+)\n5d2a9f3 chore: start arka-motion sandbox\n README.md               | 12 ++++++++++++\n portfolio/__init__.py   |  1 +\n 2 files changed, 13 insertions(+)"
   },
   {
    "tool": "Bash",
@@ -153,10 +153,10 @@
    "u": "nggak deh. di situsnya kalau aku berhenti scroll di tengah, lengkungnya ikut berhenti di tengah, nggak lanjut sendiri. jadi harus nempel sama posisi scroll terus, bukan animasi sekali jalan pas masuk"
   },
   {
-   "a": "Betul, dan itu cocok dengan config-nya: `reveal: \"scroll\"`, jadi jalur tween 0,6 detik tidak pernah aktif di situs itu. Usulan animasi sekali jalan saya batalkan. Yang kita kunci: kekuatan lengkung adalah fungsi kontinu dari progres scroll baris, tidak bergantung waktu; kalau scroll berhenti di tengah, lengkungnya diam di tengah."
+   "a": "Betul, dan itu cocok dengan config-nya: `reveal: \"scroll\"`, jadi jalur tween 0,6 detik tidak pernah aktif di situs itu. Usulan animasi sekali jalan saya batalkan. Yang kita kunci: kekuatan lengkung = 1 × progres scroll baris, linear (progres 0 sampai 1 yang sudah di-clamp, seperti `Jp`), jadi 0 saat progres 0 dan penuh (1) saat progres 1. Tidak bergantung waktu sama sekali; kalau scroll berhenti di tengah, lengkungnya diam di tengah. Begitu?"
   },
   {
-   "u": "yup itu"
+   "u": "yup itu, linear aja kayak situsnya"
   },
   {
    "u": "bentar, aku angkat telpon dulu"
@@ -280,10 +280,10 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "grep -o -E '.{0,40}(scroll-snap|glissa-smooth).{0,120}' /home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css | sed -E 's#^#/home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css:1:...#; s/$/.../'; grep -c 'scroll-snap' /home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css",
+    "command": "grep -o -E '.{0,40}(glissa-smooth|glissa-stopped).{0,120}' /home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css | sed -E 's#^#/home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css:1:...#; s/$/.../'; grep -c 'scroll-snap' /home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css",
     "description": "Check whether the reference uses CSS scroll snap"
    },
-   "result": "/home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css:1:...html.glissa,html.glissa body{height:auto}.glissa.glissa-smooth{scroll-behavior:auto!important}.glissa.glissa-stopped{overflow:hidden}...\n(no matches for scroll-snap-type / scroll-snap-align)\n0"
+   "result": "/home/arka/Downloads/refstudio-dump/assets/app.4f9c1e.css:1:...html.glissa,html.glissa body{height:auto}.glissa.glissa-smooth{scroll-behavior:auto!important}.glissa.glissa-stopped{overflow:hidden}...\n0"
   },
   {
    "a": "Benar, situs referensinya sama sekali tidak memakai CSS scroll-snap; CSS-nya malah memaksa `scroll-behavior:auto` supaya tidak bentrok dengan Glissa. Usulan CSS scroll-snap saya batalkan. Yang kita pakai: smooth scroll Glissa dengan lerp 0.1, dan snapping lewat snap milik Glissa, bukan CSS scroll-snap."

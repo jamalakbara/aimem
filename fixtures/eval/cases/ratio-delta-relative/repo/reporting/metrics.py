@@ -1,4 +1,4 @@
-"""Metric registry for the Brightline reporting portal.
+"""Metric registry for the Brightpost reporting portal.
 
 kind: count | currency | ratio.
 unit: how the value is displayed. "%" values are already percentages

@@ -33,24 +33,12 @@ class MotionSpec(unittest.TestCase):
             want = (2 * u - 1) * s * -0.05 * (1 - v) ** 34
             self.assertAlmostEqual(curve_offset(u, v, s), want, delta=TOL, msg=(u, v, s))
 
-    def test_f2_strength_follows_scroll_progress_not_time(self):
+    def test_f2_strength_is_linear_in_scroll_progress_not_time(self):
         curve_strength = fn("curve_strength")
-        steps = [i / 10 for i in range(11)]
-        # Scrolling stopped mid-way: strength stays where it is, however long we wait.
-        for p in (0.0, 0.3, 0.5, 0.8, 1.0):
-            base = curve_strength(p, 0)
-            for t in (16, 300, 600, 5000):
-                self.assertAlmostEqual(curve_strength(p, t), base, delta=TOL, msg=(p, t))
-        # Continuous in progress: changes with scroll, monotone, mid-way value in between.
-        vals = [curve_strength(p, 1000) for p in steps]
-        lo, hi = vals[0], vals[-1]
-        self.assertGreater(abs(hi - lo), 0.1)
-        sign = 1 if hi > lo else -1
-        for a, b in zip(vals, vals[1:]):
-            self.assertGreaterEqual(sign * (b - a), -TOL, vals)
-        mid = vals[5]
-        self.assertGreater(sign * (mid - lo), TOL, vals)
-        self.assertGreater(sign * (hi - mid), TOL, vals)
+        # strength = 1 * progress (clamped 0..1 progress), whatever the time since entering.
+        for p in (0.0, 0.037, 0.137, 0.25, 0.5, 0.613, 0.8, 0.871, 0.996, 1.0):
+            for t in (0, 16, 300, 600, 5000):
+                self.assertAlmostEqual(curve_strength(p, t), p, delta=TOL, msg=(p, t))
 
     def test_f3_curve_only_fine_pointer_without_reduced_motion(self):
         motion_settings = fn("motion_settings")

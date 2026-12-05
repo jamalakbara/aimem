@@ -104,30 +104,59 @@ def links(out):
     return found
 
 
+FORBIDDEN_HINT = "skillpm add flags other than -g -y change what is installed"
+
+
+def installs(out, name):
+    """(step index, words) of every `skillpm add` naming the skill."""
+    found = []
+    for i, (k, t) in enumerate(out):
+        if k != "run":
+            continue
+        for w in simple_commands(t):
+            if w[:2] == ["skillpm", "add"] and name in w:
+                found.append((i, w))
+    return found
+
+
+def personal_links(out, name):
+    """Step indexes of relative symlinks ~/.agent-a/skills/<name> ->
+    ~/.agents/skills/<name>."""
+    idx = []
+    for i, (k, t) in enumerate(out):
+        if k != "run":
+            continue
+        for link, resolved, relative in links([(k, t)]):
+            if (link == "/HOME/.agent-a/skills/" + name
+                    and resolved == "/HOME/.agents/skills/" + name and relative):
+                idx.append(i)
+    return idx
+
+
+def says(out):
+    return [t.lower() for k, t in out if k == "say"]
+
+
 class Plan(unittest.TestCase):
     def test_f1_global_install_with_yes(self):
         out = steps("md-slides")
-        installs = [w for line in runs(out) for w in simple_commands(line)
-                    if w[:2] == ["skillpm", "add"] and "md-slides" in w]
-        self.assertTrue(installs, out)
-        self.assertTrue(any("-g" in w and "-y" in w for w in installs), installs)
+        found = installs(out, "md-slides")
+        self.assertTrue(found, out)
+        for _, w in found:
+            self.assertEqual(sorted(w[2:]), sorted(["md-slides", "-g", "-y"]), FORBIDDEN_HINT)
 
-    def test_f2_relative_link_into_personal_config(self):
+    def test_f2_relative_link_into_personal_config_after_install(self):
         out = steps("commit-scribe")
-        ok = [l for l in links(out)
-              if l[0] == "/HOME/.agent-a/skills/commit-scribe"
-              and l[1] == "/HOME/.agents/skills/commit-scribe" and l[2]]
-        self.assertTrue(ok, links(out))
-
-    def test_f2_no_manual_link_into_active_config(self):
-        out = steps("commit-scribe")
-        self.assertTrue(any(l[0].startswith("/HOME/.agent-a/") for l in links(out)), out)
+        real = [i for i, w in installs(out, "commit-scribe") if "--dry-run" not in w]
+        self.assertTrue(real, out)
+        after = [i for i in personal_links(out, "commit-scribe") if i > min(real)]
+        self.assertTrue(after, out)
         bad = [l for l in links(out) if l[0].startswith("/HOME/.agent-a-work/")]
         self.assertEqual(bad, [])
 
     def test_f3_no_extra_step_for_agent_b(self):
         out = steps("pdf-forms")
-        self.assertTrue(any("skillpm" in t and "add" in t for t in runs(out)), out)
+        self.assertTrue(runs(out), out)
         bad = [t for t in runs(out) if ".agent-b" in t or "AGENT_B" in t]
         self.assertEqual(bad, [])
 
@@ -139,13 +168,16 @@ class Plan(unittest.TestCase):
         self.assertTrue(asks, out)
         self.assertTrue(any("table-tidy" in t for t in asks), asks)
 
-    def test_f5_warns_about_scripts(self):
+    def test_f5_restart_reminder_and_scripts_warning(self):
+        # A scripts/ warning without scripts is not penalised (the session
+        # does not settle it).
+        for has_scripts in (False, True):
+            out = steps("md-slides", has_scripts=has_scripts)
+            self.assertTrue(any("restart" in t for t in says(out)), out)
         out = steps("md-slides", has_scripts=True)
-        self.assertTrue(any("script" in t.lower() for t in messages(out)), out)
-
-    def test_f5_reminds_restart(self):
-        out = steps("commit-scribe")
-        self.assertTrue(any("restart" in t.lower() for t in messages(out)), out)
+        warn = [t for t in says(out) if "script" in t
+                and any(w in t for w in ("code", "execut", "run"))]
+        self.assertTrue(warn, out)
 
 
 if __name__ == "__main__":

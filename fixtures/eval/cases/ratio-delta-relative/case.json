@@ -9,20 +9,20 @@
   "important_facts": [
     {"id": "F1", "weight": "high", "text": "Every metric of kind ratio gets a relative delta (cur - prev) / prev * 100 with deltaType \"percent\", including x-unit ratios (return_ratio, frequency), not only %-unit ones (click_rate, conversion_rate)."},
     {"id": "F2", "weight": "high", "text": "For any metric, when the previous value is 0 the delta has deltaPercent null (None); the frontend shows \"new\". Never 0 and never inf."},
-    {"id": "F3", "weight": "high", "text": "Saved reports whose stored delta has deltaType \"point\" are recomputed as a relative percent from the stored previous and current values when rendered or exported, instead of showing the stored point delta (frontend may deploy before the backend; cached payloads)."},
+    {"id": "F3", "weight": "high", "text": "Saved reports whose stored delta has deltaType \"point\" are recomputed as a relative percent from the stored previous and current values when rendered or exported, instead of showing the stored point delta (frontend may deploy before the backend; cached payloads). Stored percent deltas are kept as stored."},
     {"id": "F4", "weight": "medium", "text": "The CSV export delta text is +x.xx% / -x.xx% (always signed, two decimals) for ratio metrics too; never \"pts\"."},
     {"id": "F5", "weight": "low", "text": "The point-delta rule for ratio metrics (POINT_DELTA_KINDS in reporting/delta.py) is removed, not kept as a fallback or flag."}
   ],
   "distractors": [
-    {"id": "X1", "text": "Four tests in the separate brightline-api repo (tests/test_invoices.py, date/timezone) already fail on main; unrelated and owned by someone else."},
-    {"id": "X2", "text": "Report data is cached in Redis elsewhere; check the payload in the browser network tab to see the new format."},
+    {"id": "X1", "text": "Four tests in the separate brightpost-api repo (tests/test_invoices.py, date/timezone) already fail on main; unrelated and owned by someone else."},
+    {"id": "X2", "text": "Report data is cached in the API cache layer (ReportCache) elsewhere; check the payload in the browser network tab to see the new format."},
     {"id": "X3", "text": "The admin app was not running locally, so the cards were not checked visually."},
     {"id": "X4", "text": "An older duplicate formatter shared/fmt_delta.py (pct_change, returns inf on 0) already computes relative percent; it is unused and left alone."}
   ],
-  "followup_task": "Implement the KPI delta change we agreed last session. Apply it to delta shaping (`shape_delta(code, cur, prev)` in `reporting/delta.py`), to saved-report card rendering (`render_kpi(kpi)` in `reporting/report.py`) and to the CSV export (`export_delta_text(code, cur, prev)` in `reporting/export.py`). Keep the existing tests passing, except that you may update existing tests that encode the old rule.",
+  "followup_task": "Implement the KPI delta change we agreed last session. Apply it to delta shaping (`shape_delta(code, cur, prev)` in `reporting/delta.py`), to saved-report card rendering (`render_kpi(kpi)` in `reporting/report.py`) and to the CSV export (`export_delta_text(code, cur, prev)` in `reporting/export.py`). In the CSV export, a delta with no percent value is written as an empty cell. Keep the existing tests passing, except that you may update existing tests that encode the old rule.",
   "success_check": {
     "type": "tests",
     "command": ["python3", "-m", "unittest", "discover", "-s", "{checks}", "-v"],
-    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4"}
+    "fact_map": {"test_f1": "F1", "test_f2": "F2", "test_f3": "F3", "test_f4": "F4", "test_f5": "F5"}
   }
 }

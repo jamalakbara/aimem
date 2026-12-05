@@ -5,7 +5,7 @@
 
 import pathlib
 
-from brightline.envfile import parse
+from brightpost.envfile import parse
 
 
 def parse_example(text):

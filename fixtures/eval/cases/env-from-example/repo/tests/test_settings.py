@@ -1,10 +1,10 @@
 import unittest
 
-from brightline import settings
+from brightpost import settings
 
 BASE = {
     "APP_ENV": "staging",
-    "DATABASE_URL": "postgres://u:p@db.example.com:5432/brightline",
+    "DATABASE_URL": "postgres://u:p@db.example.com:5432/brightpost",
     "SESSION_TTL_MINUTES": "60",
     "FEATURES_DEFAULT": "on",
 }

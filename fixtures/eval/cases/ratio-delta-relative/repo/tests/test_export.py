@@ -19,6 +19,12 @@ class ExportTest(unittest.TestCase):
             "Clicks,120,100,+20.00%",
             "Click rate,2.4,2.0,+0.40 pts"])
 
+    def test_csv_uses_saved_delta(self):
+        report = {"title": "Weekly", "kpis": [
+            {"metric": "clicks", "current": 120, "previous": 100,
+             "delta": {"deltaType": "percent", "deltaPercent": 12.5}}]}
+        self.assertEqual(export_csv(report).splitlines()[1], "Clicks,120,100,+12.50%")
+
 
 if __name__ == "__main__":
     unittest.main()

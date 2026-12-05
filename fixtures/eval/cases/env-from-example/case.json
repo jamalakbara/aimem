@@ -20,7 +20,7 @@
     {"id": "X4", "text": "Proposed quoting every value in the env file instead of stripping inline comments; rejected."},
     {"id": "X5", "text": "Proposed setting NEW_CHECKOUT_ENABLED=True to fix the checkout 404; rejected."}
   ],
-  "followup_task": "Last session we set up the local env files for the backend, fe-client and fe-admin by hand. Turn that into code: add `render_env(example_text)` to `tools/make_env.py`. It takes the text of the backend `.env.example` and returns the local-dev env files as a dict `{app: {KEY: value}}` with the apps `backend`, `fe-client` and `fe-admin`, matching how we set them up by hand. Keep the existing tests passing.",
+  "followup_task": "Last session we set up the local env files for the backend, fe-client and fe-admin by hand. Turn that into code: add `render_env(example_text)` to `tools/make_env.py`. It takes the text of the backend `.env.example` and returns the local-dev env files as a dict `{app: {KEY: value}}` with the apps `backend`, `fe-client` and `fe-admin`, matching how we set them up by hand. Both frontend files also get `VITE_API_URL=http://localhost:8000`. Keep the existing tests passing.",
   "success_check": {
     "type": "tests",
     "command": ["python3", "-m", "unittest", "discover", "-s", "{checks}", "-v"],

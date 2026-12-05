@@ -1,8 +1,8 @@
-"""Backend settings, built from the env mapping (see brightline.envfile)."""
+"""Backend settings, built from the env mapping (see brightpost.envfile)."""
 
 import fnmatch
 
-from brightline import defaults
+from brightpost import defaults
 
 FEATURES = ("NEW_CHECKOUT_ENABLED", "PROMO_CODES_ENABLED", "BULK_UPLOAD_ENABLED")
 

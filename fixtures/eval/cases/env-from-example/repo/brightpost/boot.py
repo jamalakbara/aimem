@@ -1,11 +1,11 @@
 """Loads the env file and settings the way the server does at start.
 
-    python3 -m brightline.boot .env
+    python3 -m brightpost.boot .env
 """
 
 import sys
 
-from brightline import envfile, settings
+from brightpost import envfile, settings
 
 
 def main(argv):

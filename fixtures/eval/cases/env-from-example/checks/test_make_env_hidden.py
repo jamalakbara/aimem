@@ -10,12 +10,12 @@ from urllib.parse import urlsplit
 
 # Same text as the starting repo's .env.example.
 EXAMPLE = """\
-# Brightline ad-ops portal: backend env (copy to .env and adjust)
+# Brightpost ad-ops portal: backend env (copy to .env and adjust)
 APP_ENV=local
 LOG_LEVEL=info  # debug for verbose
 
 # Database
-DATABASE_URL=postgres://brightline:brightline@127.0.0.1:5432/brightline
+DATABASE_URL=postgres://brightpost:brightpost@127.0.0.1:5432/brightpost
 
 # Sessions and auth
 SESSION_TTL_MINUTES=  # default 720 (12h)
@@ -68,22 +68,25 @@ class RenderEnv(unittest.TestCase):
         self.assertNotIn("RECEIPTS_V2_ENABLED", env)
         self.assertFalse([k for k, v in env.items()
                           if k.endswith("_ENABLED") and v.strip().lower() == "false"])
+        # The master flag the omitted switches fall back to must stay.
+        self.assertEqual(env.get("FEATURES_DEFAULT"), "on")
 
     def test_f3_empty_allowlist_omitted(self):
         self.assertNotIn("DEV_EMAIL_ALLOWLIST", backend())
 
     def test_f4_cookie_prefix_empty_everywhere(self):
         out = render_env()(EXAMPLE)
-        for app in APPS:
-            prefixes = {k: v for k, v in out[app].items() if "COOKIE_PREFIX" in k}
-            self.assertTrue(prefixes, f"{app}: no cookie prefix key")
-            self.assertEqual(set(prefixes.values()), {""}, app)
+        keys = {"backend": "AUTH_COOKIE_PREFIX", "fe-client": "VITE_AUTH_COOKIE_PREFIX",
+                "fe-admin": "VITE_AUTH_COOKIE_PREFIX"}
+        for app, key in keys.items():
+            self.assertIn(key, out[app], app)
+            self.assertEqual(out[app][key], "", app)
 
     def test_f5_db_host_is_gateway_alias(self):
         url = urlsplit(backend()["DATABASE_URL"])
         self.assertEqual(url.hostname, "host.docker.internal")
         self.assertEqual((url.scheme, url.username, url.port, url.path),
-                         ("postgres", "brightline", 5432, "/brightline"))
+                         ("postgres", "brightpost", 5432, "/brightpost"))
 
 
 if __name__ == "__main__":

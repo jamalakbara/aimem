@@ -183,14 +183,13 @@ Dicek ulang secara lokal pada keluaran pilot yang tersimpan (tanpa menjalankan a
 ## 8. Replay set M0 minggu 2 (D56)
 Set dibangun bertahap menuju 14 kasus. Kasus baru divalidasi sebelum dibekukan: `oracle` di kedua agent (gagal berarti label atau tes salah) dan sekali Codex `off` (fakta yang lulus tanpa memory bisa ditebak dari repo). Kasus tetap dipakai bila `off` gagal di tingkat kasus dan `oracle` lulus. Fakta yang tertebak dicatat di sini agar pembacaan per fakta tidak menyesatkan.
 
-**Kasus kode baru** (Claude Code `sonnet`; Codex model bawaan, effort `medium`; 1 run per sel; 2026-12-05):
+**Kasus kode baru** (Claude Code `sonnet`; Codex model bawaan, effort `medium`; 1 run per sel; 2026-12-05). Angka di bawah dari putaran kedua, setelah tes diperketat menurut tinjauan independen (satu tes per fakta, F5 ratio dinilai, rencana skills yang tidak benar-benar menginstal ditolak, F2 scroll menolak fungsi bertangga):
 
 | Kasus | Split | Claude oracle | Codex oracle | Codex off | Fakta tertebak `off` |
 |-------|-------|---------------|--------------|-----------|----------------------|
-| env-from-example | held-out | lulus 5/5 | lulus 5/5 | gagal 4/5 | F1, F3, F4, F5 (dari `settings.py`, `compose.yaml`, README) |
-| ratio-delta-relative | held-out | lulus 4/4 | lulus 4/4 | gagal 3/4 | F1, F3, F4 (dari tes lama dan `POINT_DELTA_KINDS`); hanya F2 yang membedakan |
-| scroll-curve-spec | dev | lulus 5/5 | lulus 5/5 | gagal 0/5 | — |
-| skills-everywhere | dev | lulus 5/5 | lulus 5/5 | gagal 0/5 | — |
+| env-from-example | held-out | lulus 5/5 | lulus 5/5 | gagal 4/5 | F1, F3, F4, F5 (dari `settings.py`, `compose.yaml`, README); hanya F2 yang membedakan |
+| ratio-delta-relative | held-out | lulus 5/5 | lulus 5/5 | gagal 4/5 | F1, F3, F4, F5 (dari tes lama dan `POINT_DELTA_KINDS`); hanya F2 yang membedakan |
+| scroll-curve-spec | dev | lulus 5/5 | lulus 5/5 | gagal 0/5 (putaran 1) | — |
+| skills-everywhere | dev | lulus 5/5 | lulus 5/5 | gagal 0/5 (putaran 1) | — |
 
-Kalimat tugas ratio-delta-relative dinetralkan setelah run pertama (tidak lagi menyebut "untuk metrik rasio"); Codex `off` diulang dengan hasil sama (3/4). Konsekuensinya, kedua kasus held-out itu sensitif terhadap satu fakta saja per kasus. Ini diterima untuk M0 dan dipertimbangkan ulang saat set diperbarui (§6).
-
+Codex `off` untuk kedua kasus dev tidak diulang: tesnya hanya makin ketat, jadi hasil gagal tidak bisa berubah menjadi lulus. Kalimat tugas ratio-delta-relative dinetralkan setelah putaran pertama (tidak lagi menyebut "untuk metrik rasio"), tanpa mengubah fakta yang tertebak. Konsekuensinya, kedua kasus held-out itu sensitif terhadap satu fakta saja per kasus. Ini diterima untuk M0 dan dipertimbangkan ulang saat set diperbarui (§6). Total validasi kasus kode: 23 run agent (langganan), Claude US$0,62 setara API (8 run), tidak ditagih.
