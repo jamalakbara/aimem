@@ -12,13 +12,20 @@ use std::time::Duration;
 #[derive(Debug)]
 pub enum Error {
     InvalidSegment,
+    ChangedDuringExtraction,
+    Busy,
     Database(rusqlite::Error),
     Extraction(ExtractError),
 }
 
 impl From<rusqlite::Error> for Error {
     fn from(error: rusqlite::Error) -> Self {
-        Self::Database(error)
+        match error.sqlite_error_code() {
+            Some(rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked) => {
+                Self::Busy
+            }
+            _ => Self::Database(error),
+        }
     }
 }
 
@@ -41,7 +48,7 @@ impl LocalStore {
     }
 
     fn initialize(connection: Connection) -> Result<Self, Error> {
-        connection.busy_timeout(Duration::ZERO)?;
+        connection.busy_timeout(Duration::from_secs(2))?;
         connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS consumed_turn (
                 workspace_id TEXT NOT NULL, extractor_version TEXT NOT NULL,
@@ -52,6 +59,10 @@ impl LocalStore {
                 workspace_id TEXT NOT NULL, extractor_version TEXT NOT NULL,
                 chunk_hash TEXT NOT NULL, tokens_in INTEGER NOT NULL, tokens_out INTEGER NOT NULL,
                 PRIMARY KEY (workspace_id, extractor_version, chunk_hash)
+             );
+             CREATE TABLE IF NOT EXISTS extraction_attempt (
+                workspace_id TEXT NOT NULL, extractor_version TEXT NOT NULL,
+                chunk_hash TEXT NOT NULL, tokens_in INTEGER NOT NULL, tokens_out INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS memory (
                 id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, content_fingerprint TEXT NOT NULL,
@@ -69,27 +80,60 @@ impl LocalStore {
         provider: &impl ChatProvider,
     ) -> Result<usize, Error> {
         let rows = parse_segment(segment, selection.session_id)?;
+        let mut keys = std::collections::BTreeSet::new();
+        let mut pending = Vec::new();
+        let mut chunk = Sha256::new();
+        {
+            let mut consumed = self.0.prepare(
+                "SELECT EXISTS(SELECT 1 FROM consumed_turn
+                 WHERE workspace_id = ?1 AND extractor_version = ?2 AND turn_key = ?3)",
+            )?;
+            for (key, event) in rows {
+                let already_consumed: bool = consumed.query_row(
+                    params![selection.workspace_id, selection.version, key],
+                    |row| row.get(0),
+                )?;
+                if !already_consumed && keys.insert(key.clone()) {
+                    chunk.update(key.as_bytes());
+                    pending.push((key, event));
+                }
+            }
+        }
+        if pending.is_empty() {
+            return Ok(0);
+        }
+        let chunk_hash = format!("{:x}", chunk.finalize());
+        let (keys, events): (Vec<_>, Vec<_>) = pending.into_iter().unzip();
+        let outcome = aimem_core::extract(provider, template, &events);
+        if let Ok((_, usage)) | Err(ExtractError::Response(usage)) = &outcome {
+            self.0.execute(
+                "INSERT INTO extraction_attempt VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    selection.workspace_id,
+                    selection.version,
+                    chunk_hash,
+                    i64::try_from(usage.input_tokens).map_err(|_| Error::InvalidSegment)?,
+                    i64::try_from(usage.output_tokens).map_err(|_| Error::InvalidSegment)?
+                ],
+            )?;
+        }
+        let (notes, usage) = outcome.map_err(Error::Extraction)?;
         let tx = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let mut events = Vec::new();
-        let mut chunk = Sha256::new();
-        for (key, event) in rows {
-            let inserted = tx.execute(
+        let mut claimed = 0;
+        for key in &keys {
+            claimed += tx.execute(
                 "INSERT INTO consumed_turn VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
                 params![selection.workspace_id, selection.version, key],
             )?;
-            if inserted != 0 {
-                chunk.update(key.as_bytes());
-                events.push(event);
-            }
         }
-        if events.is_empty() {
-            tx.commit()?;
+        if claimed == 0 {
             return Ok(0);
         }
-        let (notes, usage) =
-            aimem_core::extract(provider, template, &events).map_err(Error::Extraction)?;
+        if claimed != keys.len() {
+            return Err(Error::ChangedDuringExtraction);
+        }
         let now: String =
             tx.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| {
                 row.get(0)
@@ -125,7 +169,7 @@ impl LocalStore {
             params![
                 selection.workspace_id,
                 selection.version,
-                format!("{:x}", chunk.finalize()),
+                chunk_hash,
                 i64::try_from(usage.input_tokens).map_err(|_| Error::InvalidSegment)?,
                 i64::try_from(usage.output_tokens).map_err(|_| Error::InvalidSegment)?
             ],

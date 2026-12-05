@@ -8,12 +8,13 @@ use serde::Deserialize;
 pub enum ExtractError {
     Template,
     Provider,
-    Response,
+    InputTooLarge,
+    Response(Usage),
 }
 
 #[derive(Deserialize)]
 struct Reply {
-    records: Vec<Candidate>,
+    records: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +46,14 @@ pub fn extract(
     if after.contains("{{TRANSCRIPT}}") {
         return Err(ExtractError::Template);
     }
+    let events: Vec<_> = events
+        .iter()
+        .cloned()
+        .map(|mut event| {
+            event.text = aimem_redact::clean(&event.text);
+            event
+        })
+        .collect();
     let transcript = events
         .iter()
         .filter_map(|event| {
@@ -55,6 +64,9 @@ pub fn extract(
         .collect::<String>();
     if transcript.trim().is_empty() {
         return Ok((Vec::new(), Usage::default()));
+    }
+    if before.len() + transcript.len() + after.len() > 256 * 1024 {
+        return Err(ExtractError::InputTooLarge);
     }
     let response = provider
         .chat(&ChatRequest {
@@ -67,11 +79,13 @@ pub fn extract(
             temperature: 0.0,
         })
         .map_err(|_| ExtractError::Provider)?;
-    let reply: Reply = serde_json::from_str(&response.text).map_err(|_| ExtractError::Response)?;
+    let reply: Reply =
+        serde_json::from_str(&response.text).map_err(|_| ExtractError::Response(response.usage))?;
     let notes = reply
         .records
         .into_iter()
-        .filter_map(|candidate| validate(candidate, events))
+        .filter_map(|candidate| serde_json::from_value(candidate).ok())
+        .filter_map(|candidate| validate(candidate, &events))
         .collect();
     Ok((notes, response.usage))
 }

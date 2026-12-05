@@ -94,6 +94,11 @@ fn run() -> Result<usize, &'static str> {
             .ingest_segment(selection, &bytes, &template, &provider)
             .map_err(|error| match error {
                 aimem_store::Error::InvalidSegment => "Invalid spool segment.",
+                aimem_store::Error::ChangedDuringExtraction => {
+                    "Another ingestion changed this segment. Run the command again."
+                }
+                aimem_store::Error::Busy => "Local database is busy. Run the command again.",
+
                 aimem_store::Error::Database(_) => "Local database operation failed.",
                 aimem_store::Error::Extraction(_) => {
                     "Extraction failed. The segment can be retried."

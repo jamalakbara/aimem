@@ -245,3 +245,8 @@ Angka di tabel: jumlah fakta yang diterapkan per run (3 run, dipisah titik koma)
 - **Jumlah kasus:** Set beku 14 kasus memenuhi target G0 (D56). Perluasan memakai prosedur §6.
 
 **Biaya:** semua run lewat langganan, tidak ditagih. Setara API Claude: US$3,08 untuk agent dan US$1,33 untuk judge (15 panggilan untuk run Claude dan 19 untuk run Codex, tanpa ulangan). Codex tidak melaporkan biaya. Baseline tidak menambah pengeluaran dari anggaran API berbayar (US$100, D32); yang terpakai sejauh ini hanya sekitar US$0,003 dari pilot ekstraksi. Pos "Baseline G0" di 15 (US$15) tidak terpakai karena run memakai langganan.
+
+
+## 10. Smoke test ekstraksi lokal M1
+
+Satu panggilan OpenAI `gpt-4o-mini` disetujui untuk satu segmen spool sintetis. SQLite menyimpan satu catatan dengan bukti yang cocok. Penggunaan 220 token masukan dan 105 token keluaran, sekitar US$0,000096. Tidak ada panggilan ulang atau judge. Lihat 04 §3.1.
