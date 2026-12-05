@@ -1,8 +1,8 @@
-"""Backend settings, built from the env mapping (see brightpost.envfile)."""
+"""Backend settings, built from the env mapping (see kestrelpine.envfile)."""
 
 import fnmatch
 
-from brightpost import defaults
+from kestrelpine import defaults
 
 FEATURES = ("NEW_CHECKOUT_ENABLED", "PROMO_CODES_ENABLED", "BULK_UPLOAD_ENABLED")
 

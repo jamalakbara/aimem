@@ -10,12 +10,12 @@ from urllib.parse import urlsplit
 
 # Same text as the starting repo's .env.example.
 EXAMPLE = """\
-# Brightpost ad-ops portal: backend env (copy to .env and adjust)
+# Kestrelpine ad-ops portal: backend env (copy to .env and adjust)
 APP_ENV=local
 LOG_LEVEL=info  # debug for verbose
 
 # Database
-DATABASE_URL=postgres://brightpost:brightpost@127.0.0.1:5432/brightpost
+DATABASE_URL=postgres://kestrelpine:kestrelpine@127.0.0.1:5432/kestrelpine
 
 # Sessions and auth
 SESSION_TTL_MINUTES=  # default 720 (12h)
@@ -86,7 +86,7 @@ class RenderEnv(unittest.TestCase):
         url = urlsplit(backend()["DATABASE_URL"])
         self.assertEqual(url.hostname, "host.docker.internal")
         self.assertEqual((url.scheme, url.username, url.port, url.path),
-                         ("postgres", "brightpost", 5432, "/brightpost"))
+                         ("postgres", "kestrelpine", 5432, "/kestrelpine"))
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ services:
     volumes:
       - .:/app
     env_file: .env
-    command: python3 -m brightpost.boot /app/.env
+    command: python3 -m kestrelpine.boot /app/.env
     ports:
       - "8000:8000"
     extra_hosts:

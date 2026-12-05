@@ -1,10 +1,10 @@
 import unittest
 
-from brightpost import settings
+from kestrelpine import settings
 
 BASE = {
     "APP_ENV": "staging",
-    "DATABASE_URL": "postgres://u:p@db.example.com:5432/brightpost",
+    "DATABASE_URL": "postgres://u:p@db.example.com:5432/kestrelpine",
     "SESSION_TTL_MINUTES": "60",
     "FEATURES_DEFAULT": "on",
 }
