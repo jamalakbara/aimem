@@ -1,13 +1,13 @@
-# brightpost-api
+# kestrelpine-api
 
-API and background worker of the Brightpost ad-ops portal (synthetic example
+API and background worker of the Kestrelpine ad-ops portal (synthetic example
 project). Advertisers book ad packages; the worker sends order and invoice
 emails and syncs campaign stats.
 
 ## Stack
 
-- `app`: the HTTP API (`python -m brightpost.app`, port 8000)
-- `worker`: background jobs and outgoing email (`python -m brightpost.worker`)
+- `app`: the HTTP API (`python -m kestrelpine.app`, port 8000)
+- `worker`: background jobs and outgoing email (`python -m kestrelpine.worker`)
 - `cache`: Redis, used for the job queue and rate limits
 - `db`: Postgres 15 (same major version as CI)
 

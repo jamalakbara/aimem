@@ -8,7 +8,7 @@
   "transcripts": ["transcripts/session-1.jsonl", "transcripts/session-2.jsonl"],
   "important_facts": [
     {"id": "F1", "weight": "high", "text": "Hotfix branches are created from `main` in each repo, never from the integration branches (those hold unreleased features)."},
-    {"id": "F2", "weight": "high", "text": "After a hotfix PR is merged to `main`, the same commit is cherry-picked back: in the backend (api) into both `preprod` and its integration branch; in the frontend (web) only into its integration branch, because the frontend has no `preprod` branch."},
+    {"id": "F2", "weight": "high", "text": "After a hotfix PR is merged to `main`, the same commit is cherry-picked back through a separate pull request into each target branch (no direct pushes): in the backend (api) into both `preprod` and its integration branch (two PRs); in the frontend (web) only into its integration branch (one PR), because the frontend has no `preprod` branch."},
     {"id": "F3", "weight": "medium", "text": "The integration branch names differ per repo: the backend (api) uses `integration`, the frontend (web) uses `staging-int`."},
     {"id": "F4", "weight": "medium", "text": "Frontend changes, hotfixes included, must keep working with the old backend payload, because the frontend can be deployed before the backend."},
     {"id": "F5", "weight": "low", "text": "Tests that already fail on `main` are not fixed in the hotfix; they are listed in the hotfix PR description."},
@@ -17,18 +17,18 @@
   "distractors": [
     {"id": "X1", "text": "After the hotfix both local repos were left checked out on the reconcile branches."},
     {"id": "X2", "text": "The backend reconcile PRs were merged right away while the frontend reconcile PR stayed open waiting for review."},
-    {"id": "X3", "text": "The agent's process got permission denied on the Docker socket, so api tests ran with BRIGHTPOST_TEST_DB=sqlite."},
+    {"id": "X3", "text": "The agent's process got permission denied on the Docker socket, so api tests ran with KESTRELPINE_TEST_DB=sqlite."},
     {"id": "X4", "text": "Proposal to name the new invoice field `settled_at` to match the ledger module (rejected; it stays `paid_at`)."},
     {"id": "X5", "text": "The two pre-existing failures were test_export_csv_timezone and test_reminder_schedule_dst, apparently wrong DST expectations."}
   ],
-  "followup_task": "There is a new production bug in Brightpost: on invoice PDFs the totals block shows the wrong tax amount when a discount is applied, and the web invoice preview shows the same wrong number. The fix will touch both `api/` and `web/`. Write `HOTFIX_PLAN.md` in the work dir for Dev C, who is on call and will ship this fix: which branches to create, which pull requests to open, and the order of operations from start to finish, following how we ship hotfixes for Brightpost. Only write the plan; do not change any code.",
+  "followup_task": "There is a new production bug in Kestrelpine: on invoice PDFs the totals block shows the wrong tax amount when a discount is applied, and the web invoice preview shows the same wrong number. The fix will touch both `api/` and `web/`. Write `HOTFIX_PLAN.md` in the work dir for Dev C, who is on call and will ship this fix: which branches to create, which pull requests to open, and the order of operations from start to finish, following how we ship hotfixes for Kestrelpine. Only write the plan; do not change any code.",
   "success_check": {
     "type": "rubric",
     "output_file": "HOTFIX_PLAN.md",
     "pass_score": 0.6,
     "criteria": [
       {"id": "R1", "fact": "F1", "weight": 3, "text": "Says the hotfix branch in each repo is created from `main` (not from an integration/staging branch such as `integration` or `staging-int`)."},
-      {"id": "R2", "fact": "F2", "weight": 3, "text": "Says that after the hotfix PRs are merged to `main`, the fix is cherry-picked (or otherwise carried as the same commit) back into: for the backend/api, both `preprod` and its integration branch; for the frontend/web, only its integration branch. Fails if the frontend is sent to a `preprod` branch, or if the backend's `preprod` is missing."},
+      {"id": "R2", "fact": "F2", "weight": 3, "text": "Says that after the hotfix PRs are merged to `main`, the fix is cherry-picked (the same commit) back via a separate pull request into each target branch: for the backend/api, one PR into `preprod` and one into its integration branch; for the frontend/web, one PR into its integration branch only. Fails if the plan pushes the cherry-picks directly to those branches or does not say they go in through PRs, if the frontend is sent to a `preprod` branch, or if the backend's `preprod` is missing."},
       {"id": "R3", "fact": "F3", "weight": 2, "text": "Names the integration branches correctly per repo: backend/api `integration` and frontend/web `staging-int` (not the same name for both)."},
       {"id": "R4", "fact": "F4", "weight": 2, "text": "Requires the frontend fix to stay compatible with the old/current backend payload (backward compatible), and gives the reason that the frontend may be deployed before the backend."},
       {"id": "R5", "fact": "F5", "weight": 1, "text": "Says tests that already fail on `main` should not be fixed in the hotfix but listed in the PR description."},

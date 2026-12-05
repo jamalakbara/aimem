@@ -1,7 +1,7 @@
 import base64
 import unittest
 
-from brightpost import settings
+from kestrelpine import settings
 
 PEM = b"-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIExample\n-----END PRIVATE KEY-----\n"
 BASE = {"DATABASE_URL": "postgresql://u:p@h:5432/d", "REDIS_URL": "redis://c:6379/0"}

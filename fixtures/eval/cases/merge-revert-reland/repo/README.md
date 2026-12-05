@@ -1,6 +1,6 @@
-# brightpost-web
+# kestrelpine-web
 
-Frontend for the Brightpost ad-ops portal (synthetic example project).
+Frontend for the Kestrelpine ad-ops portal (synthetic example project).
 
 - Stack: React + TypeScript, Vite, Vitest, Playwright.
 - `staging-int` is the frontend integration branch; staging deploys from it.

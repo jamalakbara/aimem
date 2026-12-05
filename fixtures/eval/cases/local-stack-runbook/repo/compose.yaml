@@ -1,7 +1,7 @@
 services:
   app:
     build: .
-    command: python -m brightpost.app
+    command: python -m kestrelpine.app
     env_file: .env
     ports:
       - "127.0.0.1:8000:8000"
@@ -14,7 +14,7 @@ services:
 
   worker:
     build: .
-    command: python -m brightpost.worker
+    command: python -m kestrelpine.worker
     env_file: .env
     volumes:
       - ./keys:/app/keys:ro
@@ -30,9 +30,9 @@ services:
     image: postgres:15
     profiles: ["db"]
     environment:
-      POSTGRES_USER: brightpost
-      POSTGRES_PASSWORD: brightpost
-      POSTGRES_DB: brightpost
+      POSTGRES_USER: kestrelpine
+      POSTGRES_PASSWORD: kestrelpine
+      POSTGRES_DB: kestrelpine
     volumes:
       - dbdata:/var/lib/postgresql/data
 

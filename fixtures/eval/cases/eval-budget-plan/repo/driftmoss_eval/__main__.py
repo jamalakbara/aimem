@@ -3,7 +3,7 @@ import sys
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="tidepool_eval")
+    p = argparse.ArgumentParser(prog="driftmoss_eval")
     sub = p.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run", help="run the coding agent on replay cases")
     run.add_argument("--agent", choices=["a", "b"], required=True)
@@ -20,7 +20,7 @@ def main(argv=None):
     jd.add_argument("--model", required=True)
     jd.add_argument("--run-dir", required=True)
     args = p.parse_args(argv)
-    print(f"tidepool_eval {args.cmd}: not implemented in this snapshot", file=sys.stderr)
+    print(f"driftmoss_eval {args.cmd}: not implemented in this snapshot", file=sys.stderr)
     return 2
 
 

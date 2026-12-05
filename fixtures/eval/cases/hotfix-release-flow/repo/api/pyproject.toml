@@ -1,5 +1,5 @@
 [project]
-name = "brightpost-api"
+name = "kestrelpine-api"
 version = "2.14.1"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,8 +1,8 @@
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from brightpost import settings
-from brightpost.models import Base
+from kestrelpine import settings
+from kestrelpine.models import Base
 
 config = context.config
 url = settings.load()["database_url"].replace("postgresql://", "postgresql+psycopg://", 1)

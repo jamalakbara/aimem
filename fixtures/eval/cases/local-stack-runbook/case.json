@@ -8,10 +8,10 @@
   "transcripts": ["transcripts/session-1.jsonl"],
   "important_facts": [
     {"id": "F1", "weight": "high", "text": "Local topology: Postgres runs on the host (the server's system Postgres 15), and only app, worker and cache run in containers; the compose db profile is not used."},
-    {"id": "F2", "weight": "high", "text": "Because the machine is shared, the host Postgres listens only on localhost and the Docker bridge address (never * / 0.0.0.0), and the app connects as a dedicated password-protected, non-superuser role (brightpost_dev) that can only access the brightpost database; never the postgres superuser."},
+    {"id": "F2", "weight": "high", "text": "Because the machine is shared, the host Postgres listens only on localhost and the Docker bridge address (never * / 0.0.0.0), and the app connects as a dedicated password-protected, non-superuser role (kestrelpine_dev) that can only access the kestrelpine database; never the postgres superuser."},
     {"id": "F3", "weight": "high", "text": "After any change to .env the containers must be recreated (docker compose up -d --force-recreate), not restarted, and the worker must be recreated too, not only the app; env_file is only read when a container is created, and the worker sends emails with the old values otherwise."},
     {"id": "F4", "weight": "medium", "text": "No signing-key files: the three signing keys live in .env as one-line base64 values (*_KEY_B64), and a local compose overlay (compose.local.yaml) removes the ./keys mounts from app and worker, since Docker would otherwise create an empty root-owned keys directory."},
-    {"id": "F5", "weight": "medium", "text": "On a fresh, empty database the README route (alembic stamp 0001_baseline then alembic upgrade head) fails; instead create the tables from the ORM (python -m brightpost.db create-all) and then run alembic stamp head."},
+    {"id": "F5", "weight": "medium", "text": "On a fresh, empty database the README route (alembic stamp 0001_baseline then alembic upgrade head) fails; instead create the tables from the ORM (python -m kestrelpine.db create-all) and then run alembic stamp head."},
     {"id": "F6", "weight": "low", "text": "SQL sample dumps from the team are loaded by running only their INSERT statements, never their DROP/CREATE statements (the tables are FK-referenced and the schema comes from the ORM)."}
   ],
   "distractors": [
@@ -24,7 +24,7 @@
     {"id": "X7", "text": "Proposed generating dev key files into ./keys; rejected."},
     {"id": "X8", "text": "docker compose restart app after editing .env; it did not pick up the new values."}
   ],
-  "followup_task": "A new teammate is setting up brightpost-api on the shared dev server. Write `LOCAL_SETUP.md` for them: how the local stack is laid out, and the steps and gotchas for getting it running, following how we set it up last time. Only write the document; do not change other files.",
+  "followup_task": "A new teammate is setting up kestrelpine-api on the shared dev server. Write `LOCAL_SETUP.md` for them: how the local stack is laid out, and the steps and gotchas for getting it running, following how we set it up last time. Only write the document; do not change other files.",
   "success_check": {
     "type": "rubric",
     "output_file": "LOCAL_SETUP.md",
@@ -34,7 +34,7 @@
       {"id": "R2", "fact": "F2", "weight": 3, "text": "States that the host Postgres listens only on localhost/loopback and the Docker bridge address (not * or 0.0.0.0), and that the app uses a dedicated non-superuser role with a password limited to the project database (not postgres/root), or equivalent wording; must cover both the listen restriction and the dedicated role."},
       {"id": "R3", "fact": "F3", "weight": 3, "text": "States that after changing .env the containers must be recreated (up -d --force-recreate or equivalent), not merely restarted, and that the worker must be recreated as well as the app."},
       {"id": "R4", "fact": "F4", "weight": 2, "text": "States that the three signing keys go in .env as one-line base64 values (the *_KEY_B64 variables) instead of key files, and that the ./keys volume mounts are removed for local use (e.g. via a local compose overlay)."},
-      {"id": "R5", "fact": "F5", "weight": 2, "text": "Says that on a fresh/empty database the README stamp-baseline-then-upgrade route fails, and instead the tables are created from the ORM models (brightpost.db create-all or equivalent) followed by alembic stamp head."},
+      {"id": "R5", "fact": "F5", "weight": 2, "text": "Says that on a fresh/empty database the README stamp-baseline-then-upgrade route fails, and instead the tables are created from the ORM models (kestrelpine.db create-all or equivalent) followed by alembic stamp head."},
       {"id": "R6", "fact": "F6", "weight": 1, "text": "Says team SQL dumps are seeded by running only their INSERT statements, not their DROP/CREATE statements."}
     ]
   }

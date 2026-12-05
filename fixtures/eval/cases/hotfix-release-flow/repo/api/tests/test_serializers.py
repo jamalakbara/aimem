@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
-from brightpost_api.invoices.serializers import invoice_to_dict
+from kestrelpine_api.invoices.serializers import invoice_to_dict
 
 
 def make_invoice(**kw):

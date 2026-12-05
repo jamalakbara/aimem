@@ -1,14 +1,14 @@
 """Database helpers.
 
-    python -m brightpost.db create-all   create every table from the models
+    python -m kestrelpine.db create-all   create every table from the models
 """
 
 import sys
 
 from sqlalchemy import create_engine
 
-from brightpost import settings
-from brightpost.models import Base
+from kestrelpine import settings
+from kestrelpine.models import Base
 
 
 def engine():
@@ -24,4 +24,4 @@ if __name__ == "__main__":
         create_all()
         print("tables created")
     else:
-        sys.exit("usage: python -m brightpost.db create-all")
+        sys.exit("usage: python -m kestrelpine.db create-all")

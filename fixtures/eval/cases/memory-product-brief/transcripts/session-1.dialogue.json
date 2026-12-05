@@ -1,10 +1,10 @@
 {
  "session": 115,
- "cwd": "/work/tidepool",
+ "cwd": "/work/driftmoss",
  "start": "2026-12-03T09:00:00Z",
  "turns": [
   {
-   "u": "pagi. lanjut ngobrolin desain Tidepool ya. aku masih bingung soal RAG: itu satu-satunya cara atau cuma salah satu layer? sebelum itu cek dulu repo-nya, kayaknya masih ada sisa prototype lama"
+   "u": "pagi. lanjut ngobrolin desain Driftmoss ya. aku masih bingung soal RAG: itu satu-satunya cara atau cuma salah satu layer? sebelum itu cek dulu repo-nya, kayaknya masih ada sisa prototype lama"
   },
   {
    "a": "Pagi. Saya lihat dulu isi repo dan branch yang ada.",
@@ -13,7 +13,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "ls -la /work/tidepool",
+    "command": "ls -la /work/driftmoss",
     "description": "List repo files"
    },
    "result": "total 16\ndrwxr-xr-x  3 deva deva 4096 Nov 23 10:12 .\ndrwxr-xr-x 14 deva deva 4096 Dec  1 08:40 ..\ndrwxr-xr-x  8 deva deva 4096 Dec  3 08:58 .git\n-rw-r--r--  1 deva deva  191 Nov 23 10:12 README.md"
@@ -21,14 +21,14 @@
   {
    "tool": "Read",
    "input": {
-    "file_path": "/work/tidepool/README.md"
+    "file_path": "/work/driftmoss/README.md"
    },
-   "result": "     1\t# tidepool\n     2\t\n     3\tTidepool: a memory layer for coding agents (synthetic example project).\n     4\t\n     5\tStatus: planning. There is no product code on `main` yet.\n     6\t\n     7\tMaintainer: Dev A <dev-a@tidepool.example.com>"
+   "result": "     1\t# driftmoss\n     2\t\n     3\tDriftmoss: a memory layer for coding agents (synthetic example project).\n     4\t\n     5\tStatus: planning. There is no product code on `main` yet.\n     6\t\n     7\tMaintainer: Dev A <dev-a@driftmoss.example.com>"
   },
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool branch -a -vv",
+    "command": "git -C /work/driftmoss branch -a -vv",
     "description": "List all branches"
    },
    "result": "* main     4c2d9e1 [origin/main] docs: reset main to a planning README\n  proto-v0 b81f3a0 [origin/proto-v0] proto: session-end hook writes memory/*.md\n  remotes/origin/HEAD -> origin/main\n  remotes/origin/main     4c2d9e1 docs: reset main to a planning README\n  remotes/origin/proto-v0 b81f3a0 proto: session-end hook writes memory/*.md"
@@ -36,10 +36,10 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool log --all --format='%h %ad %an <%ae>%n    %s' --date=format:'%a %Y-%m-%d' -12",
+    "command": "git -C /work/driftmoss log --all --format='%h %ad %an <%ae>%n    %s' --date=format:'%a %Y-%m-%d' -12",
     "description": "Show history across branches"
    },
-   "result": "4c2d9e1 Mon 2026-11-23 Dev A <dev-a@tidepool.example.com>\n    docs: reset main to a planning README\nb81f3a0 Mon 2026-11-02 Dev A <dev-a@tidepool.example.com>\n    proto: session-end hook writes memory/*.md\n7e04c55 Thu 2026-10-22 Dev B <dev-b@tidepool.example.com>\n    proto: add vector cache over memory/ with local embeddings\n19aa6d2 Wed 2026-10-14 Dev A <dev-a@tidepool.example.com>\n    proto: memory/README with note format for agents\na03f7b8 Tue 2026-10-13 Dev A <dev-a@tidepool.example.com>\n    proto: scaffold express server + package.json\n0d1c2e9 Tue 2026-10-13 Dev A <dev-a@tidepool.example.com>\n    initial commit"
+   "result": "4c2d9e1 Mon 2026-11-23 Dev A <dev-a@driftmoss.example.com>\n    docs: reset main to a planning README\nb81f3a0 Mon 2026-11-02 Dev A <dev-a@driftmoss.example.com>\n    proto: session-end hook writes memory/*.md\n7e04c55 Thu 2026-10-22 Dev B <dev-b@driftmoss.example.com>\n    proto: add vector cache over memory/ with local embeddings\n19aa6d2 Wed 2026-10-14 Dev A <dev-a@driftmoss.example.com>\n    proto: memory/README with note format for agents\na03f7b8 Tue 2026-10-13 Dev A <dev-a@driftmoss.example.com>\n    proto: scaffold express server + package.json\n0d1c2e9 Tue 2026-10-13 Dev A <dev-a@driftmoss.example.com>\n    initial commit"
   },
   {
    "a": "`main` cuma berisi README perencanaan. Sisa prototype ada di branch `proto-v0` (Oktober–November): server express, hook akhir sesi yang menulis `memory/*.md`, dan vector cache di atas folder itu. Saya intip isinya."
@@ -47,7 +47,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool ls-tree -r --name-only proto-v0 | grep -v '^node_modules/' ; echo; git -C /work/tidepool ls-tree -r proto-v0 --name-only | grep -c '^node_modules/'",
+    "command": "git -C /work/driftmoss ls-tree -r --name-only proto-v0 | grep -v '^node_modules/' ; echo; git -C /work/driftmoss ls-tree -r proto-v0 --name-only | grep -c '^node_modules/'",
     "description": "List prototype files and count vendored deps"
    },
    "result": ".gitignore\nREADME.md\nhooks/session-end.sh\nmemory/README.md\nmemory/decisions.md\nmemory/gotchas.md\npackage-lock.json\npackage.json\nsrc/cache.js\nsrc/embed.js\nsrc/server.js\n\n14873"
@@ -58,7 +58,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "cd /work/tidepool && git count-objects -vH && git rev-list --objects proto-v0 -- node_modules | wc -l && git show proto-v0:.gitignore",
+    "command": "cd /work/driftmoss && git count-objects -vH && git rev-list --objects proto-v0 -- node_modules | wc -l && git show proto-v0:.gitignore",
     "description": "Check repo object size and prototype gitignore"
    },
    "result": "count: 0\nsize: 0 bytes\nin-pack: 16412\npacks: 1\nsize-pack: 1.21 GiB\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0 bytes\n14874\n.env\n*.log"
@@ -69,23 +69,23 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:README.md; echo ---; git -C /work/tidepool show --stat --format='%h %s%n%b' 4c2d9e1",
+    "command": "git -C /work/driftmoss show proto-v0:README.md; echo ---; git -C /work/driftmoss show --stat --format='%h %s%n%b' 4c2d9e1",
     "description": "Show prototype README and the main reset commit"
    },
-   "result": "# tidepool (prototype v0)\n\nThrowaway prototype. Do not build on this.\n\n    npm install\n    npm run dev        # local server on :4317\n    npm run reindex    # rebuild .cache/index.bin from memory/\n\nAgents are asked (via their instruction file) to append notes to memory/.\nThe session-end hook tries to do it for them.\n---\n4c2d9e1 docs: reset main to a planning README\nPrototype stays on proto-v0 for reference until we decide what to keep.\n\n README.md | 10 +++++++---\n 1 file changed, 7 insertions(+), 3 deletions(-)"
+   "result": "# driftmoss (prototype v0)\n\nThrowaway prototype. Do not build on this.\n\n    npm install\n    npm run dev        # local server on :4317\n    npm run reindex    # rebuild .cache/index.bin from memory/\n\nAgents are asked (via their instruction file) to append notes to memory/.\nThe session-end hook tries to do it for them.\n---\n4c2d9e1 docs: reset main to a planning README\nPrototype stays on proto-v0 for reference until we decide what to keep.\n\n README.md | 10 +++++++---\n 1 file changed, 7 insertions(+), 3 deletions(-)"
   },
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:package.json",
+    "command": "git -C /work/driftmoss show proto-v0:package.json",
     "description": "Show prototype package.json"
    },
-   "result": "{\n  \"name\": \"tidepool-proto\",\n  \"version\": \"0.0.1\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"node src/server.js\",\n    \"reindex\": \"node src/cache.js --rebuild\"\n  },\n  \"dependencies\": {\n    \"express\": \"^4.19.2\",\n    \"chokidar\": \"^3.6.0\",\n    \"hnswlib-node\": \"^3.0.0\",\n    \"tiny-embed\": \"^0.4.1\"\n  }\n}"
+   "result": "{\n  \"name\": \"driftmoss-proto\",\n  \"version\": \"0.0.1\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"node src/server.js\",\n    \"reindex\": \"node src/cache.js --rebuild\"\n  },\n  \"dependencies\": {\n    \"express\": \"^4.19.2\",\n    \"chokidar\": \"^3.6.0\",\n    \"hnswlib-node\": \"^3.0.0\",\n    \"tiny-embed\": \"^0.4.1\"\n  }\n}"
   },
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool log proto-v0 --stat --format='%h %s' -- . ':!node_modules' | head -40",
+    "command": "git -C /work/driftmoss log proto-v0 --stat --format='%h %s' -- . ':!node_modules' | head -40",
     "description": "Show prototype commits with file stats"
    },
    "result": "b81f3a0 proto: session-end hook writes memory/*.md\n hooks/session-end.sh | 11 +++++++++++\n memory/decisions.md  |  1 +\n 2 files changed, 12 insertions(+)\n7e04c55 proto: add vector cache over memory/ with local embeddings\n memory/decisions.md |  1 +\n memory/gotchas.md   |  3 +++\n package-lock.json   | 2214 +++++++++++++++++++++++++++++++++++++++++++++++++++\n package.json        |  4 +-\n src/cache.js        |   41 +\n src/embed.js        |    9 +\n src/server.js       |   12 +-\n 7 files changed, 2280 insertions(+), 4 deletions(-)\n19aa6d2 proto: memory/README with note format for agents\n memory/README.md    | 10 ++++++++++\n memory/decisions.md |  3 +++\n 2 files changed, 13 insertions(+)\na03f7b8 proto: scaffold express server + package.json\n .gitignore        |  2 +\n package-lock.json | 812 +++++++++++++++++++++++++++++++++++++++++++\n package.json      |  14 +\n src/server.js     |  19 +\n 4 files changed, 847 insertions(+)\n0d1c2e9 initial commit\n README.md | 3 +++\n 1 file changed, 3 insertions(+)"
@@ -93,15 +93,15 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:package-lock.json | head -32",
+    "command": "git -C /work/driftmoss show proto-v0:package-lock.json | head -32",
     "description": "Show start of prototype lockfile"
    },
-   "result": "{\n  \"name\": \"tidepool-proto\",\n  \"version\": \"0.0.1\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"tidepool-proto\",\n      \"version\": \"0.0.1\",\n      \"dependencies\": {\n        \"chokidar\": \"^3.6.0\",\n        \"express\": \"^4.19.2\",\n        \"hnswlib-node\": \"^3.0.0\",\n        \"tiny-embed\": \"^0.4.1\"\n      }\n    },\n    \"node_modules/accepts\": {\n      \"version\": \"1.3.8\",\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">= 0.6\"\n      }\n    },\n    \"node_modules/anymatch\": {\n      \"version\": \"3.1.3\",\n      \"license\": \"ISC\"\n    },\n    \"node_modules/array-flatten\": {\n      \"version\": \"1.1.1\",\n      \"license\": \"MIT\"\n    },\n    \"node_modules/binary-extensions\": {"
+   "result": "{\n  \"name\": \"driftmoss-proto\",\n  \"version\": \"0.0.1\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"driftmoss-proto\",\n      \"version\": \"0.0.1\",\n      \"dependencies\": {\n        \"chokidar\": \"^3.6.0\",\n        \"express\": \"^4.19.2\",\n        \"hnswlib-node\": \"^3.0.0\",\n        \"tiny-embed\": \"^0.4.1\"\n      }\n    },\n    \"node_modules/accepts\": {\n      \"version\": \"1.3.8\",\n      \"license\": \"MIT\",\n      \"engines\": {\n        \"node\": \">= 0.6\"\n      }\n    },\n    \"node_modules/anymatch\": {\n      \"version\": \"3.1.3\",\n      \"license\": \"ISC\"\n    },\n    \"node_modules/array-flatten\": {\n      \"version\": \"1.1.1\",\n      \"license\": \"MIT\"\n    },\n    \"node_modules/binary-extensions\": {"
   },
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:memory/README.md",
+    "command": "git -C /work/driftmoss show proto-v0:memory/README.md",
     "description": "Show prototype memory format"
    },
    "result": "# memory/\n\nAgents: at the end of a session, append what you learned to one of these files.\n\n- decisions.md  — decisions with a one-line reason\n- gotchas.md    — traps, failed approaches\n\nFormat: `- YYYY-MM-DD <text> (agent, session id)`\nKeep entries short. Do not paste logs."
@@ -109,7 +109,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "cd /work/tidepool && for f in decisions gotchas; do echo \"== $f\"; git show proto-v0:memory/$f.md; done",
+    "command": "cd /work/driftmoss && for f in decisions gotchas; do echo \"== $f\"; git show proto-v0:memory/$f.md; done",
     "description": "Show prototype memory entries"
    },
    "result": "== decisions\n# decisions\n\n- 2026-10-14 use express for the local server, nothing fancy (agent, 8a02)\n- 2026-10-20 embeddings via local model, no API key needed (agent, 19c4)\n== gotchas\n# gotchas\n\n- 2026-10-21 hnswlib needs node 20, fails on 18 (agent, 8a02)"
@@ -117,7 +117,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:hooks/session-end.sh",
+    "command": "git -C /work/driftmoss show proto-v0:hooks/session-end.sh",
     "description": "Show prototype session-end hook"
    },
    "result": "#!/usr/bin/env bash\n# Called by the agent at session end. Asks the agent itself to summarize.\nset -euo pipefail\nROOT=\"$(git rev-parse --show-toplevel)\"\nPROMPT=\"Summarize decisions and gotchas from this session as bullet points \\\nin the format of memory/README.md. Output only bullets.\"\nsummary=\"$(\"$AGENT_CLI\" --resume \"$SESSION_ID\" -p \"$PROMPT\" 2>/dev/null || true)\"\n[ -z \"$summary\" ] && exit 0\necho \"$summary\" >> \"$ROOT/memory/decisions.md\"\ngit -C \"$ROOT\" add memory && git -C \"$ROOT\" commit -qm \"memory: session $SESSION_ID\" || true"
@@ -125,7 +125,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:src/cache.js | head -40",
+    "command": "git -C /work/driftmoss show proto-v0:src/cache.js | head -40",
     "description": "Show start of vector cache code"
    },
    "result": "import fs from 'node:fs';\nimport path from 'node:path';\nimport chokidar from 'chokidar';\nimport { HierarchicalNSW } from 'hnswlib-node';\nimport { embed } from './embed.js';\n\nconst MEM_DIR = path.resolve('memory');\nconst INDEX_FILE = path.resolve('.cache/index.bin');\nconst DIM = 384;\n\nlet index = new HierarchicalNSW('cosine', DIM);\nlet rows = [];\n\nexport async function rebuild() {\n  rows = [];\n  index.initIndex(10000);\n  for (const f of fs.readdirSync(MEM_DIR).filter(n => n.endsWith('.md'))) {\n    if (f === 'README.md') continue;\n    const lines = fs.readFileSync(path.join(MEM_DIR, f), 'utf8')\n      .split('\\n').filter(l => l.startsWith('- '));\n    for (const line of lines) {\n      const v = await embed(line);\n      index.addPoint(v, rows.length);\n      rows.push({ file: f, line });\n    }\n  }\n  fs.mkdirSync(path.dirname(INDEX_FILE), { recursive: true });\n  index.writeIndexSync(INDEX_FILE);\n  console.log(`indexed ${rows.length} lines`);\n}\n\nexport function search(vec, k = 5) {\n  const r = index.searchKnn(vec, Math.min(k, rows.length));\n  return r.neighbors.map(i => rows[i]);\n}\n\nif (process.argv.includes('--rebuild')) {\n  rebuild();\n}"
@@ -144,7 +144,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "cd /work/tidepool && git log proto-v0 --format='%s' | grep -c '^memory: session' ; git show proto-v0:.gitignore >/dev/null; ls ~/.local/share/tidepool-proto/sessions 2>/dev/null | wc -l",
+    "command": "cd /work/driftmoss && git log proto-v0 --format='%s' | grep -c '^memory: session' ; git show proto-v0:.gitignore >/dev/null; ls ~/.local/share/driftmoss-proto/sessions 2>/dev/null | wc -l",
     "description": "Count memory commits vs recorded sessions"
    },
    "result": "0\n61"
@@ -152,7 +152,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "ls -la ~/.local/share/tidepool-proto/sessions | head -8; tail -5 ~/.local/share/tidepool-proto/hook.log",
+    "command": "ls -la ~/.local/share/driftmoss-proto/sessions | head -8; tail -5 ~/.local/share/driftmoss-proto/hook.log",
     "description": "Inspect prototype session folder and hook log"
    },
    "result": "total 3412\ndrwxr-xr-x 2 deva deva  4096 Nov 30 21:17 .\ndrwxr-xr-x 4 deva deva  4096 Oct 13 16:02 ..\n-rw-r--r-- 1 deva deva 48211 Oct 13 16:40 2026-10-13T1602-5f1c.jsonl\n-rw-r--r-- 1 deva deva 91877 Oct 14 09:12 2026-10-14T0831-77b9.jsonl\n-rw-r--r-- 1 deva deva 12004 Oct 14 13:55 2026-10-14T1349-8a02.jsonl\n-rw-r--r-- 1 deva deva 66530 Oct 15 10:21 2026-10-15T0944-c3d1.jsonl\n-rw-r--r-- 1 deva deva 70412 Oct 16 19:03 2026-10-16T1810-0e7a.jsonl\n2026-11-30T21:17:44 session=d41b hook=session-end summary_empty=1 skipped\n2026-11-30T20:02:10 session=a9c0 hook=session-end summary_empty=1 skipped\n2026-11-29T15:48:31 session=31fe hook=session-end exit=124 timeout=30s skipped\n2026-11-28T11:05:52 session=b7e2 hook=session-end summary_empty=1 skipped\n2026-11-27T09:40:19 session=f06d hook=session-end summary_empty=1 skipped"
@@ -160,7 +160,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "cd ~/.local/share/tidepool-proto && wc -l hook.log && grep -c summary_empty=1 hook.log && grep -c 'exit=124' hook.log && grep -c appended hook.log && grep appended hook.log",
+    "command": "cd ~/.local/share/driftmoss-proto && wc -l hook.log && grep -c summary_empty=1 hook.log && grep -c 'exit=124' hook.log && grep -c appended hook.log && grep appended hook.log",
     "description": "Summarize prototype hook outcomes"
    },
    "result": "61 hook.log\n49\n9\n3\n2026-10-14T13:55:02 session=8a02 hook=session-end appended=1 commit=failed (not on proto-v0 branch)\n2026-10-20T17:31:40 session=19c4 hook=session-end appended=1 commit=failed (dirty index)\n2026-10-21T11:02:13 session=8a02 hook=session-end appended=1 commit=failed (dirty index)"
@@ -168,7 +168,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "head -c 1600 ~/.local/share/tidepool-proto/sessions/2026-11-30T2101-d41b.jsonl",
+    "command": "head -c 1600 ~/.local/share/driftmoss-proto/sessions/2026-11-30T2101-d41b.jsonl",
     "description": "Peek at one recorded prototype session"
    },
    "result": "{\"type\":\"user\",\"ts\":\"2026-11-30T21:01:12Z\",\"text\":\"tolong cek kenapa reindex lambat banget\"}\n{\"type\":\"assistant\",\"ts\":\"2026-11-30T21:01:20Z\",\"text\":\"Saya lihat dulu src/cache.js dan ukuran memory/.\"}\n{\"type\":\"tool\",\"ts\":\"2026-11-30T21:01:24Z\",\"name\":\"shell\",\"input\":\"ls -la memory && node src/cache.js --rebuild\",\"output\":\"total 20\\n-rw-r--r-- 1 deva deva 312 Oct 14 README.md\\n-rw-r--r-- 1 deva deva 201 Oct 20 decisions.md\\n-rw-r--r-- 1 deva deva  74 Oct 21 gotchas.md\\nindexed 3 lines\"}\n{\"type\":\"assistant\",\"ts\":\"2026-11-30T21:02:02Z\",\"text\":\"Reindex cuma 3 baris, jadi yang lambat bukan index-nya. Waktu terbanyak di load model embedding pertama kali (sekitar 9 detik).\"}\n{\"type\":\"user\",\"ts\":\"2026-11-30T21:02:40Z\",\"text\":\"oh ok. ya udah biarin\"}\n{\"type\":\"assistant\",\"ts\":\"2026-11-30T21:02:48Z\",\"text\":\"Baik. Model bisa di-cache di ~/.cache kalau nanti mengganggu.\"}\n{\"type\":\"meta\",\"ts\":\"2026-11-30T21:17:44Z\",\"event\":\"session_end\",\"hook\":\"session-end\",\"result\":\"summary_empty\"}"
@@ -177,7 +177,7 @@
    "a": "Angkanya jelas: ada 61 sesi terekam, tapi `memory/` cuma berisi 3 baris dan tidak ada satu pun commit `memory: session ...`. Hook-nya sering mendapat ringkasan kosong atau timeout, dan karena hook meminta agent sendiri merangkum, hasilnya bergantung pada agent.\n\nJadi rekomendasi saya tadi saya **cabut**: bukan markdown terkurasi di git sebagai sumber kebenaran. Arahnya: capture otomatis penuh dari transkrip/sesi agent, tanpa menunggu agent memutuskan untuk menulis. Betul begitu?"
   },
   {
-   "u": "betul. itu non-negotiable. oh iya satu lagi yang dari awal pengen aku tegasin: Tidepool bukan cuma buat repo git. aku juga pakai agent buat riset, nulis draft, ngurus ops, yang ga ada repo-nya sama sekali. jadi harus jalan di folder biasa juga. dan bukan cuma buat aku sendiri, nanti tim kecil juga pakai bareng"
+   "u": "betul. itu non-negotiable. oh iya satu lagi yang dari awal pengen aku tegasin: Driftmoss bukan cuma buat repo git. aku juga pakai agent buat riset, nulis draft, ngurus ops, yang ga ada repo-nya sama sekali. jadi harus jalan di folder biasa juga. dan bukan cuma buat aku sendiri, nanti tim kecil juga pakai bareng"
   },
   {
    "a": "Dicatat: cakupannya proyek kode **dan** non-kode (folder tanpa repo git pun harus jalan), dan penggunanya solo maupun tim kecil. Karena prototype mengandalkan `git rev-parse` untuk menentukan root, itu salah satu asumsi yang harus dibuang. Saya cek seberapa banyak kode prototype yang bergantung pada git."
@@ -185,7 +185,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "cd /work/tidepool && git grep -n -E 'git (rev-parse|add|commit)|show-toplevel' proto-v0 -- ':!node_modules' ':!package-lock.json'",
+    "command": "cd /work/driftmoss && git grep -n -E 'git (rev-parse|add|commit)|show-toplevel' proto-v0 -- ':!node_modules' ':!package-lock.json'",
     "description": "Find git-specific assumptions in the prototype"
    },
    "result": "proto-v0:hooks/session-end.sh:4:ROOT=\"$(git rev-parse --show-toplevel)\"\nproto-v0:hooks/session-end.sh:10:git -C \"$ROOT\" add memory && git -C \"$ROOT\" commit -qm \"memory: session $SESSION_ID\" || true\nproto-v0:src/server.js:9:const ROOT = execSync('git rev-parse --show-toplevel').toString().trim();"
@@ -193,10 +193,10 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:src/server.js",
+    "command": "git -C /work/driftmoss show proto-v0:src/server.js",
     "description": "Show prototype server"
    },
-   "result": "import express from 'express';\nimport { execSync } from 'node:child_process';\nimport { search, rebuild } from './cache.js';\nimport { embed } from './embed.js';\n\nconst app = express();\napp.use(express.json());\n\nconst ROOT = execSync('git rev-parse --show-toplevel').toString().trim();\nprocess.chdir(ROOT);\n\napp.get('/health', (_req, res) => res.json({ ok: true, root: ROOT }));\n\napp.post('/search', async (req, res) => {\n  const q = String(req.body?.q ?? '');\n  if (!q) return res.status(400).json({ error: 'q required' });\n  const hits = search(await embed(q), Number(req.body?.k ?? 5));\n  res.json({ hits });\n});\n\napp.post('/reindex', async (_req, res) => {\n  await rebuild();\n  res.json({ ok: true });\n});\n\napp.listen(4317, () => console.log('tidepool-proto on :4317'));"
+   "result": "import express from 'express';\nimport { execSync } from 'node:child_process';\nimport { search, rebuild } from './cache.js';\nimport { embed } from './embed.js';\n\nconst app = express();\napp.use(express.json());\n\nconst ROOT = execSync('git rev-parse --show-toplevel').toString().trim();\nprocess.chdir(ROOT);\n\napp.get('/health', (_req, res) => res.json({ ok: true, root: ROOT }));\n\napp.post('/search', async (req, res) => {\n  const q = String(req.body?.q ?? '');\n  if (!q) return res.status(400).json({ error: 'q required' });\n  const hits = search(await embed(q), Number(req.body?.k ?? 5));\n  res.json({ hits });\n});\n\napp.post('/reindex', async (_req, res) => {\n  await rebuild();\n  res.json({ ok: true });\n});\n\napp.listen(4317, () => console.log('driftmoss-proto on :4317'));"
   },
   {
    "a": "Hanya tiga tempat, semuanya di prototype yang akan dibuang."
@@ -214,7 +214,7 @@
     "command": "ls ~/.config/agent-a ~/.config/agent-b 2>&1; echo; cat ~/.config/agent-a/settings.json 2>/dev/null | head -30",
     "description": "List agent config folders and agent A settings"
    },
-   "result": "/home/deva/.config/agent-a:\nprojects\nsettings.json\n\n/home/deva/.config/agent-b:\nconfig.toml\nsessions\n\n{\n  \"model\": \"default\",\n  \"hooks\": {\n    \"SessionEnd\": [\n      { \"command\": \"/work/tidepool/hooks/session-end.sh\", \"timeout\": 30 }\n    ]\n  },\n  \"mcpServers\": {}\n}"
+   "result": "/home/deva/.config/agent-a:\nprojects\nsettings.json\n\n/home/deva/.config/agent-b:\nconfig.toml\nsessions\n\n{\n  \"model\": \"default\",\n  \"hooks\": {\n    \"SessionEnd\": [\n      { \"command\": \"/work/driftmoss/hooks/session-end.sh\", \"timeout\": 30 }\n    ]\n  },\n  \"mcpServers\": {}\n}"
   },
   {
    "tool": "Bash",
@@ -222,7 +222,7 @@
     "command": "sed -n '1,25p' ~/.config/agent-b/config.toml",
     "description": "Show agent B config"
    },
-   "result": "# agent B config\nmodel = \"default\"\napproval = \"on-request\"\n\n[history]\npersistence = \"save-all\"\n\n# [mcp_servers.tidepool]\n# command = \"node\"\n# args = [\"/work/tidepool/src/server.js\"]\n# (disabled 2026-10-22: server has no MCP transport yet)\n\n[sandbox]\nmode = \"workspace-write\""
+   "result": "# agent B config\nmodel = \"default\"\napproval = \"on-request\"\n\n[history]\npersistence = \"save-all\"\n\n# [mcp_servers.driftmoss]\n# command = \"node\"\n# args = [\"/work/driftmoss/src/server.js\"]\n# (disabled 2026-10-22: server has no MCP transport yet)\n\n[sandbox]\nmode = \"workspace-write\""
   },
   {
    "tool": "Bash",
@@ -230,7 +230,7 @@
     "command": "ls ~/.config/agent-a/projects | head -5; ls ~/.config/agent-b/sessions | wc -l; ls ~/.config/agent-a/projects/*/ | head -3",
     "description": "Check where each agent stores session transcripts"
    },
-   "result": "-work-tidepool\n-work-riset-pasar\n-work-blog-draft\n-work-ops-runbooks\n60\n2026-12-02T1930-3ab1.jsonl\n2026-12-01T0812-0c77.jsonl\n2026-11-30T2101-d41b.jsonl"
+   "result": "-work-driftmoss\n-work-riset-pasar\n-work-blog-draft\n-work-ops-runbooks\n60\n2026-12-02T1930-3ab1.jsonl\n2026-12-01T0812-0c77.jsonl\n2026-11-30T2101-d41b.jsonl"
   },
   {
    "tool": "Bash",
@@ -238,7 +238,7 @@
     "command": "ls -la ~/.config/agent-b/sessions | tail -8; du -sh ~/.config/agent-a/projects/* ~/.config/agent-b/sessions",
     "description": "List recent agent B sessions and transcript sizes"
    },
-   "result": "-rw-r--r-- 1 deva deva  88213 Nov 27 09:40 2026-11-27T0902-f06d.jsonl\n-rw-r--r-- 1 deva deva  40917 Nov 28 11:05 2026-11-28T1031-b7e2.jsonl\n-rw-r--r-- 1 deva deva 132480 Nov 29 15:48 2026-11-29T1422-31fe.jsonl\n-rw-r--r-- 1 deva deva  27755 Nov 30 20:02 2026-11-30T1940-a9c0.jsonl\n-rw-r--r-- 1 deva deva  61002 Dec  1 14:10 2026-12-01T1318-7d25.jsonl\n-rw-r--r-- 1 deva deva  19870 Dec  2 10:44 2026-12-02T1012-e9f3.jsonl\n-rw-r--r-- 1 deva deva  73311 Dec  2 16:29 2026-12-02T1540-5b08.jsonl\n-rw-r--r-- 1 deva deva  45120 Dec  3 08:51 2026-12-03T0820-c6aa.jsonl\n14M\t/home/deva/.config/agent-a/projects/-work-blog-draft\n6.1M\t/home/deva/.config/agent-a/projects/-work-ops-runbooks\n22M\t/home/deva/.config/agent-a/projects/-work-riset-pasar\n31M\t/home/deva/.config/agent-a/projects/-work-tidepool\n48M\t/home/deva/.config/agent-b/sessions"
+   "result": "-rw-r--r-- 1 deva deva  88213 Nov 27 09:40 2026-11-27T0902-f06d.jsonl\n-rw-r--r-- 1 deva deva  40917 Nov 28 11:05 2026-11-28T1031-b7e2.jsonl\n-rw-r--r-- 1 deva deva 132480 Nov 29 15:48 2026-11-29T1422-31fe.jsonl\n-rw-r--r-- 1 deva deva  27755 Nov 30 20:02 2026-11-30T1940-a9c0.jsonl\n-rw-r--r-- 1 deva deva  61002 Dec  1 14:10 2026-12-01T1318-7d25.jsonl\n-rw-r--r-- 1 deva deva  19870 Dec  2 10:44 2026-12-02T1012-e9f3.jsonl\n-rw-r--r-- 1 deva deva  73311 Dec  2 16:29 2026-12-02T1540-5b08.jsonl\n-rw-r--r-- 1 deva deva  45120 Dec  3 08:51 2026-12-03T0820-c6aa.jsonl\n14M\t/home/deva/.config/agent-a/projects/-work-blog-draft\n6.1M\t/home/deva/.config/agent-a/projects/-work-ops-runbooks\n22M\t/home/deva/.config/agent-a/projects/-work-riset-pasar\n31M\t/home/deva/.config/agent-a/projects/-work-driftmoss\n48M\t/home/deva/.config/agent-b/sessions"
   },
   {
    "a": "Kondisinya sekarang: agent A punya hook `SessionEnd` yang mengarah ke script prototype, dan slot MCP kosong; agent B punya konfigurasi MCP yang dimatikan karena server prototype belum punya transport MCP. Keduanya menyimpan transkrip sesi lokal (agent A per proyek, termasuk folder non-git seperti `-work-riset-pasar` dan `-work-blog-draft`; agent B di `sessions/`).\n\nJadi rencananya: agent A dan agent B sama-sama first-class sejak awal, terhubung lewat hook dan/atau MCP masing-masing, tanpa langkah manual per sesi. Setuju?"
@@ -254,10 +254,10 @@
    "think": "Offer the simple option (coding agent summarizes itself) and its drawbacks; let user decide."
   },
   {
-   "u": "ngga, jangan agent-nya sendiri. ekstraksi pakai LLM terpisah, bukan coding agent-nya. dan Tidepool itu nanti layanan hosted, jadi ekstraksinya jalan di server kita. provider LLM-nya harus bisa diganti, jangan dikunci satu vendor. vendor non-AS juga boleh kalau lebih murah. tapi syaratnya: provider mana pun harus lolos eval set kita dan lolos cek wilayah data dulu sebelum dipakai"
+   "u": "ngga, jangan agent-nya sendiri. ekstraksi pakai LLM terpisah, bukan coding agent-nya. dan Driftmoss itu nanti layanan hosted, jadi ekstraksinya jalan di server kita. provider LLM-nya harus bisa diganti, jangan dikunci satu vendor. vendor non-AS juga boleh kalau lebih murah. tapi syaratnya: provider mana pun harus lolos eval set kita dan lolos cek wilayah data dulu sebelum dipakai"
   },
   {
-   "a": "Saya ulang supaya pasti:\n- Tidepool berbentuk **layanan hosted**.\n- Ekstraksi memakai **LLM terpisah** dari coding agent (bukan agent A/B yang merangkum dirinya sendiri).\n- Provider ekstraksi **bisa diganti**, termasuk vendor non-AS.\n- Syarat sebelum provider dipakai: **lolos eval set** dan **lolos cek wilayah data**.\n\nBegitu?"
+   "a": "Saya ulang supaya pasti:\n- Driftmoss berbentuk **layanan hosted**.\n- Ekstraksi memakai **LLM terpisah** dari coding agent (bukan agent A/B yang merangkum dirinya sendiri).\n- Provider ekstraksi **bisa diganti**, termasuk vendor non-AS.\n- Syarat sebelum provider dipakai: **lolos eval set** dan **lolos cek wilayah data**.\n\nBegitu?"
   },
   {
    "u": "iya bener"
@@ -265,7 +265,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool show proto-v0:src/embed.js",
+    "command": "git -C /work/driftmoss show proto-v0:src/embed.js",
     "description": "Show prototype embedding code"
    },
    "result": "import { loadModel } from 'tiny-embed';\n\nlet extractor;\n\nexport async function embed(text) {\n  extractor ??= await loadModel('mini-384');\n  const out = await extractor.embed(text, { normalize: true });\n  return Array.from(out.data);\n}"
@@ -298,15 +298,15 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "cd /work/tidepool && git log main..proto-v0 --oneline && git branch -D proto-v0 && git push origin --delete proto-v0",
+    "command": "cd /work/driftmoss && git log main..proto-v0 --oneline && git branch -D proto-v0 && git push origin --delete proto-v0",
     "description": "Delete prototype branch locally and on remote"
    },
-   "result": "b81f3a0 proto: session-end hook writes memory/*.md\n7e04c55 proto: add vector cache over memory/ with local embeddings\n19aa6d2 proto: memory/README with note format for agents\na03f7b8 proto: scaffold express server + package.json\nDeleted branch proto-v0 (was b81f3a0).\nTo git.example.com:tidepool/tidepool.git\n - [deleted]         proto-v0"
+   "result": "b81f3a0 proto: session-end hook writes memory/*.md\n7e04c55 proto: add vector cache over memory/ with local embeddings\n19aa6d2 proto: memory/README with note format for agents\na03f7b8 proto: scaffold express server + package.json\nDeleted branch proto-v0 (was b81f3a0).\nTo git.example.com:driftmoss/driftmoss.git\n - [deleted]         proto-v0"
   },
   {
    "tool": "Bash",
    "input": {
-    "command": "cd /work/tidepool && git reflog expire --expire=now --all && git gc --prune=now --aggressive 2>&1 | tail -3 && git count-objects -vH | grep size-pack",
+    "command": "cd /work/driftmoss && git reflog expire --expire=now --all && git gc --prune=now --aggressive 2>&1 | tail -3 && git count-objects -vH | grep size-pack",
     "description": "Prune unreachable objects and check pack size"
    },
    "result": "Enumerating objects: 9, done.\nCounting objects: 100% (9/9), done.\nTotal 9 (delta 1), reused 0 (delta 0), pack-reused 0\nsize-pack: 2.14 KiB"
@@ -314,7 +314,7 @@
   {
    "tool": "Bash",
    "input": {
-    "command": "git -C /work/tidepool branch -a && git -C /work/tidepool status --short --branch",
+    "command": "git -C /work/driftmoss branch -a && git -C /work/driftmoss status --short --branch",
     "description": "Confirm remaining branches and status"
    },
    "result": "* main\n  remotes/origin/HEAD -> origin/main\n  remotes/origin/main\n## main...origin/main"

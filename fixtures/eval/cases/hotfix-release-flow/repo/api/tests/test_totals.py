@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from brightpost_api.invoices.totals import compute_totals
+from kestrelpine_api.invoices.totals import compute_totals
 
 
 def test_totals_without_discount():

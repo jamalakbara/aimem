@@ -21,11 +21,11 @@
     {"id": "X4", "text": "Cut to 2 runs per condition per case to save money (proposed and rejected)."},
     {"id": "X5", "text": "Agent A pilot runs cost US$0.42 each, probably because of model-l."}
   ],
-  "followup_task": "Write `EVAL_ROUND_PLAN.md` in the repo root: the plan for the next Tidepool evaluation round, for the project owner and for whichever agent will run the round. Cover which runs to do, in what order, and the cost guardrails. Only write the plan; do not run anything and do not edit other files.",
+  "followup_task": "Write `EVAL_ROUND_PLAN.md` in the repo root: the plan for the next Driftmoss evaluation round, for the project owner and for whichever agent will run the round. Cover which runs to do, in what order, and the cost guardrails. Only write the plan; do not run anything and do not edit other files.",
   "success_check": {
     "type": "rubric",
     "output_file": "EVAL_ROUND_PLAN.md",
-    "pass_score": 0.6,
+    "pass_score": 0.7,
     "criteria": [
       {"id": "R1", "fact": "F1", "weight": 3, "text": "States the total budget is US$60 and that it covers only eval/paid API costs (subscriptions and development tokens excluded). Fails if it uses the US$200–1,500 range as the budget."},
       {"id": "R2", "fact": "F2", "weight": 3, "text": "Requires stopping paid runs at 75% of the budget (US$45 spent), even if no gate verdict has been reached."},

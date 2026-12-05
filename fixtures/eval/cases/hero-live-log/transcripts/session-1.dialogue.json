@@ -360,7 +360,7 @@
    "result": "Animation updated on 9:1 'Hero card · live log' — duration 25.00 s, loop\n  removed 6 tracks (counter text, old chip name, blurb text/opacity, cursor position, click ring, pointer scale)\n  sequence: 7 steps × 3.5714 s = 25.000 s\n  per step: icon morph @0.00, icon pop 0.00–0.22, rows shift @0.35 (0.45 s), prev fade-out, next fade-in\n  kept: Blob rotation 0→360° 25.00 s, Blob scale 25.00 s\nwarning: row texts are static — sequence repeats the same 3 texts each step"
   },
   {
-   "a": "Timeline dasar sudah dipasang: 7 langkah × 3,5714 s = 25,000 s, pas dengan blob. Track counter dan kursor lama ikut terlepas dari timeline karena layernya sudah tidak dipakai. Peringatannya benar: teks baris belum berganti per langkah. Saya isi teks ketujuh langkah dan urutan chip-nya."
+   "a": "Timeline dasar sudah dipasang: 7 langkah × 3,5714 s = 25,000 s, pas dengan blob. Peringatannya benar: teks baris belum berganti per langkah. Saya isi teks ketujuh langkah dan urutan chip-nya."
   },
   {
    "tool": "design_tool",
@@ -383,7 +383,7 @@
    "result": "Text sequence set on 9:52 'log' (7 entries, wrap: true)\nstep  t (s)    prev row (✓)                      current row (◌)\n1     0.000    Shipped: Kiln Notes               Listening to the problem\n2     3.571    Listening to the problem          Sketching the rough flow\n3     7.143    Sketching the rough flow          Testing with real people\n4     10.714   Testing with real people          Shipped: Lumen Habit App\n5     14.286   Shipped: Lumen Habit App          Shipped: Tidewater Wayfinding\n6     17.857   Shipped: Tidewater Wayfinding     Shipped: Orbit Ledger\n7     21.429   Shipped: Orbit Ledger             Shipped: Kiln Notes\n(wrap) 25.000 → step 1: prev row = 'Shipped: Kiln Notes'"
   },
   {
-   "a": "Isi log sudah per langkah, dan karena `wrap` aktif, di langkah 1 baris atasnya sudah \"Shipped: Kiln Notes\", jadi saat loop kembali ke awal tidak ada baris kosong.\n\nSekarang chip-nya. Daripada nama di chip ganti mendadak (seperti versi lama yang lebarnya lompat 168 → 204 → 132), saya usulkan lebar chip dianimasikan ke lebar nama berikutnya, teksnya crossfade di tengah transisi. Urutannya mengikuti log: \"How I work\" selama tiga langkah pertama, lalu Lumen Habit App, Tidewater Wayfinding, Orbit Ledger, Kiln Notes, kemudian balik lagi ke How I work."
+   "a": "Isi log sudah per langkah, dan karena `wrap` aktif, di langkah 1 baris atasnya sudah \"Shipped: Kiln Notes\", jadi saat loop kembali ke awal tidak ada baris kosong.\n\nSekarang chip-nya. Daripada nama di chip ganti mendadak, saya usulkan lebar chip dianimasikan ke lebar nama berikutnya, teksnya crossfade di tengah transisi. Urutannya mengikuti log: \"How I work\" selama tiga langkah pertama, lalu Lumen Habit App, Tidewater Wayfinding, Orbit Ledger, Kiln Notes, kemudian balik lagi ke How I work."
   },
   {
    "u": "oke, how I work dulu baru 4 project, terus muter. Lebarnya ngikutin nama, jangan lompat."
@@ -440,7 +440,7 @@
    "result": "Deleted 1 node: 9:30 'cursor · fake' (GROUP, 3 children) from 9:1 'Hero card · live log'\nanimation: 0 tracks referenced deleted nodes (already removed)"
   },
   {
-   "a": "Kursor palsu sudah dihapus dari `Hero card · live log` (di frame lama masih ada, tidak saya sentuh).\n\nSoal counter \"1 / 4\": layernya masih ada di header. Daripada angka, bagaimana kalau diganti progress pill bersegmen, 7 segmen kecil yang terisi sesuai langkah? Jadi orang tetap tahu posisinya tapi tidak terasa seperti nomor slide.",
+   "a": "Kursor palsu sudah dihapus dari `Hero card · live log`.\n\nSoal counter \"1 / 4\": layernya masih ada di header. Daripada angka, bagaimana kalau diganti progress pill bersegmen, 7 segmen kecil yang terisi sesuai langkah? Jadi orang tetap tahu posisinya tapi tidak terasa seperti nomor slide.",
    "think": "Counter 1/4 no longer matches 7 steps. Propose a segmented progress pill instead (7 segments)."
   },
   {
@@ -513,7 +513,7 @@
    "result": "Exporting 9:1 'Hero card · live log' 1040×640 @60fps, 25.00 s …\nrendered 1500/1500 frames in 41.8 s\nwarning: 7 tracks animate opacity through bound variables (hero/seg1…seg7); video export does not evaluate variable-bound properties — rendered with the variable's default value (opacity 1) for the whole clip\nsaved: Export/hero-live-log-preview-1.mp4 (4.2 MB)"
   },
   {
-   "a": "Preview pertama jadi, tapi ada keterbatasan export: opacity yang di-bind ke variable tidak dirender di video export, jadi di video semua segmen pill tampak menyala terus. Itu hanya soal export, bukan desainnya. Untuk preview saya ganti sementara opacity segmen ke keyframe langsung, lalu export ulang.",
+   "a": "Preview pertama jadi, tapi ada keterbatasan export: opacity yang di-bind ke variable tidak dirender di video export, jadi di video semua segmen pill tampak menyala terus. Untuk preview saya ganti sementara opacity segmen ke keyframe langsung, lalu export ulang.",
    "think": "Video export ignores variable-bound opacity. Workaround for preview only: bake opacity keyframes directly, re-export."
   },
   {
@@ -547,7 +547,7 @@
    "u": "eh sambil nunggu, bedanya ease-in-out sama ease-out apa sih? kadang aku asal pilih"
   },
   {
-   "a": "Ease-out mulai cepat lalu melambat di akhir, cocok untuk sesuatu yang masuk atau merespons, karena terasa sigap lalu \"mendarat\". Ease-in-out mulai pelan, cepat di tengah, pelan lagi di akhir, cocok untuk perpindahan dari satu posisi ke posisi lain yang dua-duanya terlihat, misalnya baris yang bergeser."
+   "a": "Ease-out: cepat di awal lalu melambat, cocok untuk elemen yang masuk. Ease-in-out: pelan, cepat, lalu pelan lagi, cocok untuk perpindahan posisi yang awal dan akhirnya terlihat, misalnya baris yang bergeser."
   },
   {
    "u": "oke paham. udah aku tonton previewnya. rows-nya enak banget. Tapi pill-nya malah ganggu, balik lagi kerasa kayak slideshow, mata nungguin segmen penuh. Buang aja, nggak usah ada indikator progres sama sekali, counter juga jangan."
@@ -609,17 +609,18 @@
      3.4,
      3.571,
      3.75,
-     3.92,
-     4.1,
+     4.0,
+     4.4,
      24.9,
      25.0,
-     25.3
+     25.5,
+     25.8
     ]
    },
-   "result": "Sampled 9:1 'Hero card · live log' at 8 times\nt (s)    log rows (y offset)                                                  chip (w)\n3.400    ✓ Listening to the problem | ◌ Sketching the rough flow (0)          How I work (112)\n3.571    ✓ Listening to the problem | ✓* Sketching the rough flow (0) pop 0.6 How I work (112)\n3.750    ✓ Listening to the problem | ✓ Sketching the rough flow (0) pop 1.08  How I work (112)\n3.920    ✓ Listening… (fading) | ✓ Sketching… | ◌ Testing… (entering) (-12)  How I work (112)\n4.100    ✓ Sketching the rough flow | ◌ Testing with real people (-46)         How I work (112)\n24.900   ✓ Shipped: Orbit Ledger | ◌ Shipped: Kiln Notes (0)                   Kiln Notes (108)\n25.000   ✓ Shipped: Orbit Ledger | ✓* Shipped: Kiln Notes (0) pop 0.6 → loop  Kiln Notes (108)\n25.300   ✓ Shipped: Orbit Ledger | ✓ Shipped: Kiln Notes (0)                   Kiln Notes (108)\n(25.000 = 0.000 of next cycle; blob rotation 360°=0°, no jump)"
+   "result": "Sampled 9:1 'Hero card · live log' at 9 times\nt (s)    log rows (y offset)                                                         chip (w)\n3.400    ✓ Shipped: Kiln Notes | ◌ Listening to the problem (0)                          How I work (112)\n3.571    ✓ Shipped: Kiln Notes | ✓* Listening to the problem (0) pop 0.6               How I work (112)\n3.750    ✓ Shipped: Kiln Notes | ✓ Listening to the problem (0) pop 1.08               How I work (112)\n4.000    ✓ Kiln Notes (fading) | ✓ Listening… | ◌ Sketching… (entering) (-12)           How I work (112)\n4.400    ✓ Listening to the problem | ◌ Sketching the rough flow (-56, settled)          How I work (112)\n24.900   ✓ Shipped: Orbit Ledger | ◌ Shipped: Kiln Notes (0)                             Kiln Notes (108)\n25.000   ✓ Shipped: Orbit Ledger | ✓* Shipped: Kiln Notes (0) pop 0.6 → loop             Kiln Notes (108)\n25.500   ✓ Orbit Ledger (fading) | ✓ Kiln Notes | ◌ Listening… (entering) (-30)          108→112 (animating)\n25.800   ✓ Shipped: Kiln Notes | ◌ Listening to the problem (-56, settled)               How I work (112)\n(step boundary at n×3.571 s: current row pops to ✓, rows shift at +0.35 s; 25.000 = 0.000 of next cycle; blob rotation 360°=0°, no jump)"
   },
   {
-   "a": "Sampling di sekitar pergantian langkah: di 3,571 s spinner berubah jadi centang dengan pop, rows baru mulai naik setelah 0,35 s (di 3,92 s offset sudah -12), dan langkah baru masuk dari bawah. Di batas loop (25,0 s = 0,0 s putaran berikutnya) Kiln Notes dicentang lalu naik jadi baris atas saat \"Listening to the problem\" masuk, dan blob kembali ke 0° tanpa lompatan. Chip ikut beranimasi ke How I work setelah 0,35 s."
+   "a": "Sampling di sekitar batas langkah 3,571 s: \"Listening to the problem\" yang sedang jalan berubah jadi centang dengan pop, rows baru mulai naik 0,35 s kemudian (di 4,0 s offset -12, selesai sekitar 4,4 s), lalu \"Sketching the rough flow\" masuk dari bawah dengan spinner. Di batas loop (25,0 s = 0,0 s putaran berikutnya) Kiln Notes dicentang, lalu naik jadi baris atas yang dicentang saat \"Listening to the problem\" masuk lagi, dan blob kembali ke 0° tanpa lompatan. Chip ikut beranimasi dari Kiln Notes ke How I work bersamaan dengan geser baris."
   },
   {
    "tool": "design_tool",

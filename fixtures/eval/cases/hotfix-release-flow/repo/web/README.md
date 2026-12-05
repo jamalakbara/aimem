@@ -1,6 +1,6 @@
-# brightpost-web
+# kestrelpine-web
 
-Frontend for Brightpost (React + Vite).
+Frontend for Kestrelpine (React + Vite).
 
 ```
 npm ci

@@ -1,6 +1,6 @@
-# brightpost-api
+# kestrelpine-api
 
-Backend for Brightpost: invoices, customers, PDF rendering and reminders.
+Backend for Kestrelpine: invoices, customers, PDF rendering and reminders.
 
 ## Development
 
@@ -11,7 +11,7 @@ docker compose up -d db
 pytest
 ```
 
-Without Docker, set `BRIGHTPOST_TEST_DB=sqlite` to run the tests against an
+Without Docker, set `KESTRELPINE_TEST_DB=sqlite` to run the tests against an
 in-memory SQLite database.
 
 Lint: `ruff check .`

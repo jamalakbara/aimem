@@ -10,9 +10,9 @@ task and a success check (tests or a rubric graded by a judge model).
   session start.
 
 ## Commands
-    python3 -m tidepool_eval run --agent a|b --condition off|memory [--case ID] [--repeat N]
-    python3 -m tidepool_eval extract --provider x --model MODEL [--case ID]
-    python3 -m tidepool_eval judge --provider x --model MODEL --run-dir DIR
+    python3 -m driftmoss_eval run --agent a|b --condition off|memory [--case ID] [--repeat N]
+    python3 -m driftmoss_eval extract --provider x --model MODEL [--case ID]
+    python3 -m driftmoss_eval judge --provider x --model MODEL --run-dir DIR
 
 `run` starts the coding agent (API key or subscription, see `--auth`).
 `extract` and `judge` call provider X and cost money.
