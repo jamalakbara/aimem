@@ -1,0 +1,123 @@
+{
+  "events": [
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:01.000Z",
+      "role": "user",
+      "text": "Add a /health endpoint. We use axum, not actix — please don't add actix.",
+      "locator": {
+        "byte_offset": 179,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000001"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:03.000Z",
+      "role": "assistant",
+      "text": "I'll add a `/health` route using axum.",
+      "locator": {
+        "byte_offset": 1166,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000003"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:04.000Z",
+      "role": "tool",
+      "text": "",
+      "tool": {
+        "name": "Bash",
+        "call_id": "toolu_0001",
+        "args_summary": "{\"command\":\"cargo test -p example-api\",\"description\":\"Run API tests\"}"
+      },
+      "locator": {
+        "byte_offset": 1729,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000004"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:05.000Z",
+      "role": "tool",
+      "text": "test result: ok. 3 passed; 0 failed",
+      "tool": {
+        "call_id": "toolu_0001"
+      },
+      "locator": {
+        "byte_offset": 2358,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000005"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:06.000Z",
+      "role": "tool",
+      "text": "",
+      "tool": {
+        "name": "Read",
+        "call_id": "toolu_0002",
+        "args_summary": "{\"file_path\":\"/work/example/src/routes.rs\"}"
+      },
+      "locator": {
+        "byte_offset": 2980,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000006"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:07.000Z",
+      "role": "tool",
+      "text": "File does not exist.",
+      "tool": {
+        "call_id": "toolu_0002",
+        "error": true
+      },
+      "locator": {
+        "byte_offset": 3583,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000007"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:08.000Z",
+      "role": "assistant",
+      "text": "routes.rs doesn't exist; routes live in src/main.rs. Added `/health` there.",
+      "locator": {
+        "byte_offset": 4317,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000008"
+      }
+    }
+  ],
+  "next_offset": 5298,
+  "stats": {
+    "lines": 12,
+    "malformed": 0,
+    "oversized": 0,
+    "ignored_types": {
+      "api-request-blob": 1,
+      "last-prompt": 1,
+      "queue-operation": 1,
+      "system": 1
+    },
+    "unknown_types": {},
+    "unknown_blocks": {},
+    "skipped_thinking_blocks": 1,
+    "skipped_thinking_chars": 41,
+    "skipped_sidechain": 0,
+    "skipped_generated": 0
+  }
+}
