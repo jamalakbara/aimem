@@ -1,11 +1,7 @@
-//! Agent adapters (claude_code, codex): delta readers, installers, capabilities.
-//!
-//! M0 stub: crate exists so the workspace layout in docs/17 §2 builds and tests.
+//! Agent adapters. Only this crate knows agent formats (docs/02 §5, 06 §2).
+//! Depends only on `aimem-schema` (docs/17 §3).
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn crate_builds() {
-        assert_eq!(env!("CARGO_PKG_NAME"), "aimem-adapters");
-    }
-}
+pub mod claude_code;
+pub mod delta;
+
+pub use delta::{Delta, DeltaStats};

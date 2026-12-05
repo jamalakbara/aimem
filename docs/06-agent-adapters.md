@@ -22,7 +22,9 @@ Satu adapter per agent. Hanya adapter yang boleh mengetahui format agent.
 | `locateTranscripts()` | Lokasi file transkrip (untuk daemon dan impor lama) |
 | `capabilities()` | Hook/fitur yang tersedia, untuk `doctor` |
 
-`SessionEvent`: `{session_id, agent, ts, role: user|assistant|tool|system, text, tool?: {name, args_summary, error?}, locator}`.
+`SessionEvent`: `{session_id, agent, ts?, role: user|assistant|tool|system, text, tool?: {name?, call_id?, args_summary?, error}, locator}`. Definisi kontrak di 03 §12.
+
+`readDelta` mengembalikan event, kursor berikutnya (offset byte setelah baris utuh terakhir; baris yang belum selesai ditulis ditinggal), tanda `reset` (file lebih pendek dari kursor, baca ulang dari 0), dan statistik yang dilewati (baris rusak, tipe tak dikenal, blok tak dikenal, thinking, sidechain). Satu panggilan membaca paling banyak 8 MiB.
 
 ## 3. Claude Code
 | Aspek | Yang diketahui |
@@ -32,11 +34,25 @@ Satu adapter per agent. Hanya adapter yang boleh mengetahui format agent.
 | Keluaran ke konteks | Keluaran `SessionStart` dan `UserPromptSubmit` ditambahkan ke konteks (juga via JSON `additionalContext`) |
 | Batas waktu hook | Ada field `timeout` (detik) per hook. **Nilai bawaan tidak terkonfirmasi** (sumber pihak ketiga saling bertentangan: 30/60/600) → selalu set eksplisit |
 | `SessionStart` memblokir? | Diperlakukan **ya** (agent menunggu sebelum prompt pertama); ukur di M0 |
-| Transkrip | JSONL di `~/.claude/projects/<folder-terenkode>/<session>.jsonl` (format tidak terdokumentasi) |
+| Transkrip | JSONL di `~/.claude/projects/<folder-terenkode>/<session>.jsonl` (format tidak terdokumentasi). **Diamati di 2.1.335 (2026-12-05):** ±18 tipe baris; percakapan hanya di `user` dan `assistant`; `api-request-blob` mengulang pesan yang sama (wajib diabaikan); transkrip subagent ada di file terpisah `<session>/subagents/`, bukan di file utama. Pemetaan ke `SessionEvent`: §3.1 |
 | MCP | Didukung |
 | Konvensi | `CLAUDE.md` |
 
 Hook yang dipakai: `SessionStart`, `UserPromptSubmit`, `PreCompact`, `Stop`, `SessionEnd`.
+
+### 3.1 Pemetaan transkrip → `SessionEvent` (D52)
+| Baris JSONL | Event |
+|-------------|-------|
+| `user`, isi string atau blok `text` | `role = user` |
+| `user`, blok `tool_result` | `role = tool`: keluaran, `call_id` (`tool_use_id`), `error` (`is_error`) |
+| `assistant`, blok `text` | `role = assistant` |
+| `assistant`, blok `tool_use` | `role = tool`: `name`, `call_id`, `args_summary` |
+| Blok `thinking`/`redacted_thinking` | Dilewati, dihitung (jumlah dan karakter) |
+| Baris `isSidechain: true`; folder `subagents/` tidak dibaca | Dilewati, dihitung |
+| Tipe baris lain yang dikenal (`system`, `attachment`, `api-request*`, dll.) | Dilewati, dihitung per tipe |
+| Tipe baris atau blok tak dikenal | Dilewati, dihitung terpisah (tanda format berubah, untuk `doctor`) |
+
+Fixture sintetis dan keluaran yang diharapkan (JSON, netral bahasa) ada di `fixtures/adapters/claude_code/2.1.335/`.
 
 ## 4. Codex
 **Koreksi dari v0.1:** Codex (terpasang 0.172.0) **punya hook**; asumsi "hanya `notify`" tidak berlaku.

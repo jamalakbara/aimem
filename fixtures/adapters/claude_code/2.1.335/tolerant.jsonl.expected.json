@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:10.000Z",
+      "role": "user",
+      "text": "Remember: deploys go through the staging branch first.",
+      "locator": {
+        "byte_offset": 0,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000010"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:13.000Z",
+      "role": "user",
+      "text": "<aimem-memory>ref rec_EXAMPLE: use axum</aimem-memory>\nWhy did the build fail?",
+      "locator": {
+        "byte_offset": 1126,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000013"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:14.000Z",
+      "role": "assistant",
+      "text": "Build failed: missing feature flag `tls`. Commit 1f2e3d4 adds it — résumé ✓.",
+      "locator": {
+        "byte_offset": 1659,
+        "block": 2,
+        "entry_id": "00000000-0000-4000-9000-000000000014"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:15.000Z",
+      "role": "tool",
+      "text": "",
+      "tool": {
+        "name": "Write",
+        "call_id": "toolu_0003",
+        "args_summary": "{\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\",\"file_path\":\"/work/example/notes.md\"}"
+      },
+      "locator": {
+        "byte_offset": 2388,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000015"
+      }
+    },
+    {
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "agent": "claude-code",
+      "ts": "2026-01-01T00:00:16.000Z",
+      "role": "tool",
+      "text": "written",
+      "tool": {
+        "call_id": "toolu_0003"
+      },
+      "locator": {
+        "byte_offset": 3500,
+        "block": 0,
+        "entry_id": "00000000-0000-4000-9000-000000000016"
+      }
+    }
+  ],
+  "cursor": 4343,
+  "reset": false,
+  "stats": {
+    "lines": 12,
+    "malformed": 5,
+    "oversized": 0,
+    "ignored_types": {},
+    "unknown_types": {
+      "future-thing": 1
+    },
+    "unknown_blocks": {
+      "image": 1,
+      "server_tool_use": 1,
+      "tool_result/image": 1
+    },
+    "skipped_thinking_blocks": 1,
+    "skipped_thinking_chars": 0,
+    "skipped_sidechain": 1
+  }
+}

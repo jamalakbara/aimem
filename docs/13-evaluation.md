@@ -92,6 +92,7 @@ Dijalankan di set **dev**, lalu pemenang dikonfirmasi di **held-out** (§1).
 | **Perbandingan ekstraktor** (menutup 16 Q1) | Tiga kandidat: satu murah, satu menengah, satu ByteDance (**hanya data sintetis**) | Recall, noise, kejujuran bukti, biaya, latensi | Ekstraktor default untuk data nyata (bukan ByteDance, D15) |
 | **Aturan asal bukti** (04 §3) | Aturan `auto` hanya bila ada bukti pengguna: nyala vs mati | Recall record `auto`, tingkat suntik-salah, hasil tugas | Mempertahankan atau melonggarkan aturan; dampak pada fakta yang hanya diamati agent |
 | **Penjaga gema** (04 §5) | Nyala vs mati | Kenaikan keyakinan palsu pada record yang sering disuntikkan | Konfirmasi aturan |
+| **Sumber tambahan: thinking dan subagent** (D52) | Dilewati (default) vs disertakan, masing-masing | Recall fakta penting yang **hanya** ada di thinking/subagent vs token ekstraksi; cukup metrik ekstraksi, tanpa menjalankan agent | Tetap dilewati, atau ditambahkan ke adapter + 03 §12 |
 
 **Independensi judge:** judge harus dari **keluarga model berbeda** dari ekstraktor yang dinilai, memakai model terkuat yang terjangkau, dan **tetap sama selama satu putaran perbandingan** (judge tidak boleh berganti di tengah perbandingan). Judge dikalibrasi manual (§4.1 butir 5).
 

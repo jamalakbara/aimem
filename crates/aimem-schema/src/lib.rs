@@ -1,11 +1,8 @@
-//! Types and schemas (records, events, API) exported as JSON Schema. No internal dependencies.
+//! Types and schemas shared by all components (docs/03 is the contract).
 //!
-//! M0 stub: crate exists so the workspace layout in docs/17 §2 builds and tests.
+//! Nothing here may be added, renamed, or removed without changing docs/03
+//! in the same PR (AGENTS.md #1). No internal dependencies (docs/17 §3).
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn crate_builds() {
-        assert_eq!(env!("CARGO_PKG_NAME"), "aimem-schema");
-    }
-}
+pub mod session_event;
+
+pub use session_event::{Agent, Locator, Role, SessionEvent, ToolInfo};
