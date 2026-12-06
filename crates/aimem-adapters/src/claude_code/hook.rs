@@ -27,6 +27,7 @@ pub struct ContextRequest {
     pub cwd: PathBuf,
     pub transcript_path: Option<PathBuf>,
     pub prompt: Option<String>,
+    pub source: Option<String>,
 }
 
 pub fn parse_context_request(input: &[u8]) -> Option<ContextRequest> {

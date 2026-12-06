@@ -95,6 +95,7 @@ pub fn run(workspace: &str, root: &str, mut stdout: impl Write) -> io::Result<()
                 session.transcript_path.as_deref(),
                 records,
                 per_prompt,
+                !per_prompt && session.source.as_deref() == Some("startup"),
                 deadline,
             )?
             else {
@@ -162,6 +163,7 @@ fn record_injection(
     transcript: Option<&Path>,
     mut records: Vec<Record>,
     per_prompt: bool,
+    new_session: bool,
     deadline: Instant,
 ) -> io::Result<Option<(usize, String)>> {
     private_dir(session_dir)?;
@@ -200,12 +202,12 @@ fn record_injection(
     }
     let boundary = transcript
         .filter(|path| path.is_absolute())
-        .and_then(|path| {
-            use std::os::unix::fs::MetadataExt;
-            let meta = fs::symlink_metadata(path).ok()?;
-            meta.file_type().is_file().then(
-                || serde_json::json!({"offset": meta.len(), "dev": meta.dev(), "ino": meta.ino()}),
-            )
+        .and_then(|path| match fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() => Some(boundary(&meta, meta.len())),
+            Err(error) if new_session && error.kind() == io::ErrorKind::NotFound => {
+                Some(serde_json::json!({"offset": 0, "pending_file": true}))
+            }
+            _ => None,
         });
     let marker = serde_json::json!({
         "injected": refs, "workspace_id": workspace, "boundary": boundary,
@@ -224,6 +226,30 @@ fn record_injection(
         fs::rename(pending, briefing_path)?;
     }
     Ok(Some((refs.len(), text)))
+}
+
+fn boundary(metadata: &fs::Metadata, offset: u64) -> serde_json::Value {
+    use std::os::unix::fs::MetadataExt;
+    serde_json::json!({"offset": offset, "dev": metadata.dev(), "ino": metadata.ino()})
+}
+
+/// Called with the capture session lock, before the first segment is published.
+pub(crate) fn bind_startup_boundary(session: &Path, transcript: &fs::File) -> io::Result<()> {
+    let path = session.join("briefing.json");
+    let Some(mut marker) = read_marker(&path)? else {
+        return Ok(());
+    };
+    if marker["boundary"]["pending_file"] != true {
+        return Ok(());
+    }
+    marker["boundary"] = boundary(&transcript.metadata()?, 0);
+    let pending = session.join("briefing.pending");
+    if exists(&pending)? {
+        fs::remove_file(&pending)?;
+    }
+    let file = open_regular(&pending, OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL)?;
+    serde_json::to_writer(file, &marker)?;
+    fs::rename(pending, path)
 }
 
 fn read_marker(path: &Path) -> io::Result<Option<serde_json::Value>> {
@@ -267,15 +293,36 @@ fn read_records(
     )?;
     conn.busy_timeout(crate::CACHE_BUSY_TIMEOUT)?;
     conn.progress_handler(1000, Some(move || Instant::now() >= deadline))?;
-    let mut query = conn.prepare(if lexical.is_some() {
-        "SELECT memory.id, payload FROM memory_fts JOIN memory ON memory.id = memory_fts.id
-         WHERE workspace_id = ?1 AND memory_fts MATCH ?2 AND length(CAST(payload AS BLOB)) <= 32768
-         ORDER BY bm25(memory_fts), memory.id DESC LIMIT 48"
+    let (source, trust, order) = if lexical.is_some() {
+        (
+            "memory_fts JOIN memory ON memory.id = memory_fts.id",
+            "",
+            "bm25(memory_fts), memory.id DESC",
+        )
     } else {
-        "SELECT id, payload FROM memory
-         WHERE workspace_id = ?1 AND length(CAST(payload AS BLOB)) <= 32768
-         ORDER BY (id IS ?2) DESC, id DESC LIMIT 48"
-    })?;
+        (
+            "memory",
+            "OR (json_extract(payload, '$.record.trust') = 'unverified' AND memory.id IS ?2)",
+            "(memory.id IS ?2) DESC, memory.id DESC",
+        )
+    };
+    let lexical_filter = if lexical.is_some() {
+        "AND memory_fts MATCH ?2"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "SELECT memory.id, payload FROM {source}
+         WHERE workspace_id = ?1 {lexical_filter} AND length(CAST(payload AS BLOB)) <= 32768
+         AND CASE WHEN json_valid(payload) THEN
+             json_extract(payload, '$.record.status') = 'active'
+             AND json_extract(payload, '$.record.scope') = 'workspace'
+             AND json_extract(payload, '$.record.stale') IN ('no', 'maybe')
+             AND (json_extract(payload, '$.record.trust') IN ('verified', 'auto') {trust})
+         ELSE 0 END
+         ORDER BY {order} LIMIT 48"
+    );
+    let mut query = conn.prepare(&sql)?;
     let mut rows = query.query(params![workspace, lexical.or(selected)])?;
     let mut records = Vec::new();
     while Instant::now() < deadline {

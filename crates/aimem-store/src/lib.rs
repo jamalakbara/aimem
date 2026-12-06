@@ -79,27 +79,27 @@ impl LocalStore {
             tx.execute_batch(
                 "CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED, title, body);
                  CREATE TRIGGER IF NOT EXISTS memory_fts_insert AFTER INSERT ON memory BEGIN
-                    INSERT INTO memory_fts(rowid, id, title, body)
-                    SELECT new.rowid, new.id, json_extract(new.payload, '$.record.title'),
+                    INSERT INTO memory_fts(id, title, body)
+                    SELECT new.id, json_extract(new.payload, '$.record.title'),
                            json_extract(new.payload, '$.record.body')
                     WHERE json_extract(new.payload, '$.record.scope') = 'workspace';
                  END;
                  CREATE TRIGGER IF NOT EXISTS memory_fts_delete AFTER DELETE ON memory BEGIN
-                    DELETE FROM memory_fts WHERE rowid = old.rowid;
+                    DELETE FROM memory_fts WHERE id = old.id;
                  END;
                  CREATE TRIGGER IF NOT EXISTS memory_fts_update AFTER UPDATE ON memory BEGIN
-                    DELETE FROM memory_fts WHERE rowid = old.rowid;
-                    INSERT INTO memory_fts(rowid, id, title, body)
-                    SELECT new.rowid, new.id, json_extract(new.payload, '$.record.title'),
+                    DELETE FROM memory_fts WHERE id = old.id;
+                    INSERT INTO memory_fts(id, title, body)
+                    SELECT new.id, json_extract(new.payload, '$.record.title'),
                            json_extract(new.payload, '$.record.body')
                     WHERE json_extract(new.payload, '$.record.scope') = 'workspace';
                  END;
-                 INSERT OR IGNORE INTO memory_fts(rowid, id, title, body)
-                    SELECT rowid, id, json_extract(payload, '$.record.title'),
+                 INSERT INTO memory_fts(id, title, body)
+                    SELECT id, json_extract(payload, '$.record.title'),
                            json_extract(payload, '$.record.body')
                     FROM memory
                     WHERE json_extract(payload, '$.record.scope') = 'workspace'
-                    AND rowid NOT IN (SELECT rowid FROM memory_fts);",
+                    AND id NOT IN (SELECT id FROM memory_fts);",
             )?;
             tx.commit()?;
         }
@@ -168,14 +168,18 @@ impl LocalStore {
             let Some(offset) = note.locator.byte_offset else {
                 return true;
             };
+            let excerpt = normalize_echo(&note.excerpt);
+            if excerpt.chars().count() < 12 {
+                return true;
+            }
             !injected.iter().any(|(boundary, source)| {
                 offset >= *boundary
-                    && source.contains(&note.excerpt)
+                    && source.contains(&excerpt)
                     && (note.origin != "user"
                         || events.iter().any(|event| {
                             event.role == aimem_schema::Role::User
                                 && event.locator == note.locator
-                                && source.trim() == event.text.trim()
+                                && *source == normalize_echo(&event.text)
                         }))
             })
         });
@@ -291,7 +295,10 @@ impl LocalStore {
                 }
                 for (field, limit) in [("title", 120), ("body", 480)] {
                     if let Some(text) = record[field].as_str() {
-                        sources.push((boundary, text.chars().take(limit).collect()));
+                        sources.push((
+                            boundary,
+                            normalize_echo(&text.chars().take(limit).collect::<String>()),
+                        ));
                     }
                 }
             }
@@ -307,6 +314,15 @@ impl LocalStore {
         rows.map(|row| serde_json::from_str(&row?).map_err(|_| Error::InvalidSegment))
             .collect()
     }
+}
+
+fn normalize_echo(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn fingerprint(title: &str, body: &str) -> String {

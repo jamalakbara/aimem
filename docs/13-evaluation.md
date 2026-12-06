@@ -254,7 +254,7 @@ Satu panggilan OpenAI `gpt-4o-mini` disetujui untuk satu segmen spool sintetis. 
 
 ## 11. Uji penjaga gema lokal M1
 
-Pada satu fixture sintetis, tiga salinan SQLite memakai spool dan respons provider tiruan yang sama. Tanpa penanda briefing, ketiga kandidat lolos. Dengan penanda dari file berbeda, ketiganya juga lolos. Dengan penanda yang cocok, dua kandidat lolos (bukti sebelum briefing dan informasi pengguna baru) dan satu gema agent tidak disimpan. Uji ini memeriksa perilaku implementasi dengan respons tetap. Biaya API US$0. Dampak parafrase dan kualitas ekstraksi dengan provider nyata masih perlu dinilai.
+Pada satu fixture sintetis, tiga salinan SQLite memakai spool dan respons provider tiruan yang sama. Tanpa penanda briefing, keempat kandidat lolos. Dengan penanda dari file berbeda, keempatnya juga lolos. Dengan penanda yang cocok, tiga kandidat lolos (bukti sebelum briefing, informasi pengguna baru, dan kutipan di bawah 12 karakter) dan satu gema agent tidak disimpan. Uji ini memeriksa perilaku implementasi dengan respons tetap. Biaya API US$0. Dampak parafrase dan kualitas ekstraksi dengan provider nyata masih perlu dinilai.
 
 
 ## 12. Uji FTS per prompt lokal M1

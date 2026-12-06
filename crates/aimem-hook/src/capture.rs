@@ -142,6 +142,10 @@ fn capture(
 
     let transcript = open_regular(&stop.transcript_path, OFlags::RDONLY)?;
     let spool = session.join("spool");
+    if !spool.exists() {
+        // A bad marker must not stop local capture.
+        let _ = crate::briefing::bind_startup_boundary(&session, &transcript);
+    }
     private_dir(&spool)?;
     let (sequence, mut checkpoint) = latest(&spool, &time_left)?;
     let delta = claude_code::read_capture_delta_from(

@@ -745,3 +745,52 @@ fn prompt_hook_matches_local_notes_without_reinjecting() {
     drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn startup_briefing_binds_a_transcript_created_after_session_start() {
+    let dir = tmp_dir("briefing-startup-boundary");
+    let conn = rusqlite::Connection::open(dir.join("local.sqlite3")).unwrap();
+    conn.execute_batch("CREATE TABLE memory (id TEXT, workspace_id TEXT, payload TEXT);")
+        .unwrap();
+    let id = "01J00000000000000000000001";
+    let payload = serde_json::json!({"record":{
+        "id":id, "workspace_id":"work-a", "status":"active", "trust":"auto",
+        "scope":"workspace", "type":"decision", "title":"Local decision", "body":"Use SQLite.",
+        "stale":"no", "updated_at":"2026-12-05T00:00:00Z",
+    }});
+    conn.execute(
+        "INSERT INTO memory VALUES (?1,?2,?3)",
+        rusqlite::params![id, "work-a", payload.to_string()],
+    )
+    .unwrap();
+    let (command, payload) = briefing(&dir, &dir);
+    let mut event: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    event["source"] = "startup".into();
+    let output = run_briefing(command, &serde_json::to_vec(&event).unwrap());
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .contains("Local decision")
+    );
+    let marker = dir.join("capture/synthetic-briefing/briefing.json");
+    let read = || {
+        serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&marker).unwrap())
+            .unwrap()
+    };
+    assert_eq!(read()["boundary"]["pending_file"], true);
+
+    let transcript = dir.join("transcript.jsonl");
+    std::fs::write(&transcript, "{\"type\":\"assistant\",\"sessionId\":\"synthetic-briefing\",\"message\":{\"content\":\"Use SQLite.\"}}\n").unwrap();
+    let (mut command, payload) = stop(&dir, &transcript);
+    command.env("AIMEM_DATA_DIR", &dir);
+    let mut event: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    event["session_id"] = "synthetic-briefing".into();
+    invoke_stop(command, &serde_json::to_vec(&event).unwrap());
+    let boundary = read()["boundary"].clone();
+    assert_eq!(boundary["offset"], 0);
+    assert!(boundary["ino"].is_u64() && boundary["dev"].is_u64());
+    assert!(boundary.get("pending_file").is_none());
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}

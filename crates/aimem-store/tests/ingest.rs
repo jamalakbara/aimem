@@ -150,6 +150,7 @@ fn spool_retry_validates_evidence_and_commits_once() {
         reply: r#"{"records":[
           {"type":"fact","title":"Before briefing","body":"Earlier evidence.","evidence":"Keep the retry queue local."},
           {"type":"fact","title":"Repeated briefing","body":"Echo only.","evidence":"Offline runs matter."},
+          {"type":"fact","title":"Short overlap","body":"Candidate needs review.","evidence":"Offline"},
           {"type":"decision","title":"Retry workers","body":"Use two workers.","evidence":"Prefer local queues with two retry workers."}
         ]}"#,
     };
@@ -172,7 +173,7 @@ fn spool_retry_validates_evidence_and_commits_once() {
                     context
                 )
                 .unwrap(),
-            3,
+            4,
             "evidence remains eligible without a matching briefing boundary ({case})",
         );
         assert!(
@@ -193,7 +194,7 @@ fn spool_retry_validates_evidence_and_commits_once() {
                 Some(&marker)
             )
             .unwrap(),
-        2
+        3
     );
     let all = store.records("example").unwrap();
     assert!(
@@ -201,6 +202,7 @@ fn spool_retry_validates_evidence_and_commits_once() {
             .any(|r| r["record"]["title"] == "Before briefing")
     );
     assert!(all.iter().any(|r| r["record"]["title"] == "Retry workers"));
+    assert!(all.iter().any(|r| r["record"]["title"] == "Short overlap"));
     assert!(
         !all.iter()
             .any(|r| r["record"]["title"] == "Repeated briefing")
@@ -212,4 +214,34 @@ fn spool_retry_validates_evidence_and_commits_once() {
         record["created_by"],
         serde_json::json!({"member_id": "local", "agent": "claude-code"})
     );
+}
+
+#[test]
+fn opening_an_existing_database_backfills_and_updates_fts() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("legacy.sqlite3");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE memory (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL,
+                              content_fingerprint TEXT NOT NULL, payload TEXT NOT NULL,
+                              UNIQUE (workspace_id, content_fingerprint));
+         INSERT INTO memory VALUES ('id', 'w', 'f',
+             '{\"record\":{\"scope\":\"workspace\",\"title\":\"Offline queue\",\"body\":\"SQLite\"}}');",
+    ).unwrap();
+    let _store = LocalStore::open(&db).unwrap();
+    let matches = |term: &str| {
+        conn.query_row(
+            "SELECT count(*) FROM memory_fts WHERE memory_fts MATCH ?1",
+            [term],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(matches("offline"), 1);
+    conn.execute_batch(
+        "VACUUM;
+         UPDATE memory SET payload = json_set(payload, '$.record.title', 'Durable queue') WHERE id = 'id';",
+    ).unwrap();
+    assert_eq!(matches("offline"), 0);
+    assert_eq!(matches("durable"), 1);
 }
