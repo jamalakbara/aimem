@@ -250,3 +250,15 @@ Angka di tabel: jumlah fakta yang diterapkan per run (3 run, dipisah titik koma)
 ## 10. Smoke test ekstraksi lokal M1
 
 Satu panggilan OpenAI `gpt-4o-mini` disetujui untuk satu segmen spool sintetis. SQLite menyimpan satu catatan dengan bukti yang cocok. Penggunaan 220 token masukan dan 105 token keluaran, sekitar US$0,000096. Tidak ada panggilan ulang atau judge. Lihat 04 §3.1.
+
+
+## 11. Uji penjaga gema lokal M1
+
+Pada satu fixture sintetis, tiga salinan SQLite memakai spool dan respons provider tiruan yang sama. Tanpa penanda briefing, keempat kandidat lolos. Dengan penanda dari file berbeda, keempatnya juga lolos. Dengan penanda yang cocok, tiga kandidat lolos (bukti sebelum briefing, informasi pengguna baru, dan kutipan di bawah 12 karakter) dan satu gema agent tidak disimpan. Uji ini memeriksa perilaku implementasi dengan respons tetap. Biaya API US$0. Dampak parafrase dan kualitas ekstraksi dengan provider nyata masih perlu dinilai.
+
+
+## 12. Uji FTS per prompt lokal M1
+
+Fixture sintetis memuat catatan aktif di dua workspace. Prompt singkat dan prompt yang tidak cocok tidak menghasilkan konteks. Prompt dengan dua istilah yang cocok hanya menerima catatan dari workspace terikat. Pengulangan prompt dan briefing berikutnya dalam sesi yang sama tidak menyuntikkan catatan itu lagi. Uji penyimpanan juga memastikan catatan baru dapat dicari melalui FTS.
+
+Dari 50 pemanggilan setelah 5 pemanasan pada 1.000 catatan sintetis, `UserPromptSubmit` memiliki median 14,94 ms dan p95 23,54 ms (anggaran p95 ≤ 100 ms). Pada pengukuran ulang, probe start FTS memiliki median 4,12 ms. Uji fungsional ini tidak mengukur kualitas retrieval pada replay set. Biaya API US$0.

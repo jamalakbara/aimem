@@ -13,3 +13,4 @@ workspace = true
 aimem-store = { path = "../aimem-store" }
 aimem-providers = { path = "../aimem-providers" }
 sha2 = "0.10"
+serde_json.workspace = true

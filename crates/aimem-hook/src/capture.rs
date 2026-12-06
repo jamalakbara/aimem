@@ -1,4 +1,4 @@
-//! Bounded, local capture for the Claude Code Stop hook.
+//! Bounded, local capture for the Claude Code Stop and SessionEnd hooks.
 
 mod filter;
 
@@ -36,7 +36,7 @@ struct Row<'a> {
 pub fn run() -> io::Result<()> {
     let start = Instant::now();
     let input = read_input(start + INPUT_BUDGET)?;
-    let Some(stop) = claude_code::hook::parse_stop(&input) else {
+    let Some(stop) = claude_code::hook::parse_capture_notification(&input) else {
         return Ok(());
     };
     if !stop.transcript_path.is_absolute() || !valid_session_id(&stop.session_id) {
@@ -52,7 +52,7 @@ pub fn run() -> io::Result<()> {
     })
 }
 
-fn read_input(deadline: Instant) -> io::Result<Vec<u8>> {
+pub(crate) fn read_input(deadline: Instant) -> io::Result<Vec<u8>> {
     let stdin = io::stdin();
     let mut ready = [PollFd::new(&stdin, PollFlags::IN)];
     let mut input = Vec::new();
@@ -85,7 +85,7 @@ fn read_input(deadline: Instant) -> io::Result<Vec<u8>> {
     }
 }
 
-fn data_dir() -> Option<PathBuf> {
+pub(crate) fn data_dir() -> Option<PathBuf> {
     for (name, suffix) in [
         ("AIMEM_DATA_DIR", ""),
         ("XDG_DATA_HOME", "aimem"),
@@ -108,7 +108,7 @@ fn data_dir() -> Option<PathBuf> {
     None
 }
 
-fn valid_session_id(id: &str) -> bool {
+pub(crate) fn valid_session_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 128
         && id
@@ -118,7 +118,7 @@ fn valid_session_id(id: &str) -> bool {
 
 fn capture(
     data: &Path,
-    stop: claude_code::hook::Stop,
+    stop: claude_code::hook::CaptureNotification,
     off: bool,
     tool_output: ToolOutput,
     time_left: impl Fn() -> bool,
@@ -142,6 +142,10 @@ fn capture(
 
     let transcript = open_regular(&stop.transcript_path, OFlags::RDONLY)?;
     let spool = session.join("spool");
+    if !spool.exists() {
+        // A bad marker must not stop local capture.
+        let _ = crate::briefing::bind_startup_boundary(&session, &transcript);
+    }
     private_dir(&spool)?;
     let (sequence, mut checkpoint) = latest(&spool, &time_left)?;
     let delta = claude_code::read_capture_delta_from(
@@ -263,14 +267,14 @@ fn read_checkpoint(path: &Path) -> io::Result<Checkpoint> {
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
-fn private_dir(path: &Path) -> io::Result<()> {
+pub(crate) fn private_dir(path: &Path) -> io::Result<()> {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(path)
 }
 
-fn open_regular(path: &Path, flags: OFlags) -> io::Result<File> {
+pub(crate) fn open_regular(path: &Path, flags: OFlags) -> io::Result<File> {
     let fd = rustix::fs::open(
         path,
         flags | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC,

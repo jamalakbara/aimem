@@ -8,6 +8,8 @@
 //! The hidden FTS probe measures process start and a local cache query.
 
 #[cfg(unix)]
+pub mod briefing;
+#[cfg(unix)]
 pub mod capture;
 
 use std::io::{self, Write};

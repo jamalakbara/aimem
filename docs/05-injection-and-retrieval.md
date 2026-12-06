@@ -20,6 +20,22 @@ Aturan:
 - Hook mencatat `ref` record yang disuntikkan ke spool (event `injected`), dipakai penjaga gema di ekstraksi (04 §5) dan `aimem why`.
 - **Cache kosong atau lebih tua dari batas** (mis. device baru): hook tetap berjalan normal tanpa menunggu, menampilkan status di atas, dan hanya **memberi sinyal lokal** ke daemon untuk sinkron di latar (tanpa menyentuh jaringan, D11). Sinkron awal yang lengkap dilakukan saat `aimem install`/`aimem use` (§6).
 
+### 1.1 Briefing lokal Claude Code (M1)
+
+Pasang `/path/ke/aimem-hook briefing claude-code <workspace-id> <path-workspace-absolut>` sebagai hook `SessionStart` dengan timeout 2 detik. Direktori kerja pada event harus sama dengan path workspace setelah resolusi symlink. Jalankan Claude Code dari root yang dikonfigurasi. Hook membuka `local.sqlite3` dari direktori data aimem secara read-only dan melewati cache yang hilang atau terkunci. Hook menampilkan status cache tanpa mengirim konteks ketika isinya kosong atau tidak tersedia.
+
+Briefing menyaring kelayakan sebelum memeriksa hingga 48 record terbaru dari workspace terpilih dan mengambil hingga 6 record `active` berscope `workspace`, dengan `verified` sebelum `auto`. Catatan dengan `stale=yes` dilewati. Untuk uji prototipe, manusia dapat menentukan tepat satu catatan `unverified` yang relevan lewat `AIMEM_BRIEFING_RECORD=<ULID>`. Hook tetap memeriksa workspace, scope dan status catatan itu. Kutipan bukti tidak dikirim. Isi briefing diberi label data referensi, di-escape, dan dibatasi 4.200 byte.
+
+Sesi internal atau incognito tidak mendapat briefing. Hook mencatat ref yang disuntikkan sekali per sesi, termasuk ketika ID yang sama dilanjutkan setelah resume atau compaction, dengan penanda `capture/<session-id>/briefing.json` (03 §15). Ekstraksi lokal memakai ref dan batas transkrip ini untuk mengecualikan kutipan gema yang cocok (D65). Cache di irisan lokal ini adalah SQLite yang diisi oleh `aimem ingest-local`.
+
+Pengukuran release Linux dengan 1.000 record sintetis, 50 pemanggilan setelah 5 pemanasan, menghasilkan median 6,61 ms dan p95 7,65 ms untuk `SessionStart`. Probe start dengan FTS5 memiliki median 3,70 ms.
+
+### 1.2 Pencarian per prompt lokal Claude Code (M1)
+
+Pasang perintah briefing yang sama pada hook `UserPromptSubmit` dengan timeout 2 detik. Hook memakai FTS5 pada judul dan isi catatan SQLite secara baca-saja. Pada database lama indeks dibuat saat `aimem ingest-local` berikutnya membuka database. Query memakai hingga delapan istilah unik dari prompt setelah pemindaian secret dan penyaringan kata umum. Setiap hasil harus cocok dengan sedikitnya dua istilah. Ini ambang awal untuk prototipe, dengan BM25 sebagai urutan hasil. Hook membatasi konteks hingga lima catatan atau 1.800 byte, dengan pemeriksaan root, workspace, status, trust, dan incognito yang sama. Jalur per prompt hanya memakai catatan `auto` dan `verified`.
+
+Catatan yang sudah dikirim melalui briefing awal atau per prompt dilewati selama sesi yang sama. Penanda per-prompt menyimpan ref dan batas transkrip untuk penjaga gema. Prompt tidak ditulis oleh jalur pencarian. Jika prompt terlalu pendek, hasil kosong, atau SQLite tidak tersedia, hook keluar tanpa konteks. Evaluasi kalibrasi relevansi dan dampak pada agen masih tertunda.
+
 ## 2. Format suntikan
 Setiap blok dibungkus dengan pelabelan jelas sebagai data, bukan instruksi:
 
