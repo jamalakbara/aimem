@@ -5,14 +5,10 @@
 //! - no network, no waiting on an LLM or a server;
 //! - `AIMEM_INTERNAL=1` sessions are skipped.
 //!
-//! M0 skeleton: no real hook logic yet (that is M1). The hidden `__probe-fts`
-//! subcommand exists only to measure start time with SQLite + one FTS5 query
-//! (docs/15, D35) and is replaced by the real cache reader in M1.
+//! The hidden FTS probe measures process start and a local cache query.
 
-//!
-//! stdin is deliberately not read yet: a read can block for as long as the
-//! caller keeps the pipe open. M1 adds bounded, time-limited input reading
-//! together with the first real event.
+#[cfg(unix)]
+pub mod capture;
 
 use std::io::{self, Write};
 use std::time::Duration;
@@ -66,7 +62,7 @@ pub fn run<W: Write>(
             writeln!(stdout, "matches={n}")?;
             Ok(())
         }
-        // No hook events are handled yet (M1).
+        // Capture is dispatched separately by the entry point.
         _ => Ok(()),
     }
 }

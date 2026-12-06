@@ -116,9 +116,11 @@ pub struct FsSource {
 
 impl FsSource {
     pub fn open(path: &Path) -> io::Result<Self> {
-        Ok(Self {
-            file: File::open(path)?,
-        })
+        Ok(Self::from_file(File::open(path)?))
+    }
+
+    pub fn from_file(file: File) -> Self {
+        Self { file }
     }
 }
 

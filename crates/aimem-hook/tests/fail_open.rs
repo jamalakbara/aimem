@@ -187,3 +187,198 @@ fn probe_locked_cache_is_skipped_not_waited_on() {
         "hook waited {elapsed:?} on a locked cache"
     );
 }
+
+#[cfg(unix)]
+fn stop(dir: &std::path::Path, transcript: &std::path::Path) -> (Command, Vec<u8>) {
+    let mut command = Command::new(HOOK);
+    command
+        .args(["capture", "claude-code"])
+        .env("AIMEM_DATA_DIR", dir.join("data"))
+        .env_remove("AIMEM_INTERNAL")
+        .env_remove("AIMEM_OFF")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let payload = serde_json::to_vec(&serde_json::json!({
+        "hook_event_name": "Stop",
+        "session_id": "synthetic-session",
+        "transcript_path": transcript,
+    }))
+    .unwrap();
+    (command, payload)
+}
+
+#[cfg(unix)]
+fn invoke_stop(mut command: Command, payload: &[u8]) {
+    let mut child = command.spawn().unwrap();
+    let _ = child.stdin.take().unwrap().write_all(payload);
+    assert_silent_success(&child.wait_with_output().unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_captures_only_new_filtered_events() {
+    let dir = tmp_dir("capture");
+    let transcript = dir.join("session.jsonl");
+    let first = r#"{"type":"user","sessionId":"synthetic-session","message":{"content":"Keep this <aimem-memory ref=\"x\">injected text</aimem-memory> password=synthetic-value"}}"#;
+    std::fs::write(&transcript, format!("{first}\n")).unwrap();
+    for _ in 0..2 {
+        let (command, payload) = stop(&dir, &transcript);
+        invoke_stop(command, &payload);
+    }
+    let spool = dir.join("data/capture/synthetic-session/spool");
+    let batches = || {
+        let mut contents: Vec<_> = std::fs::read_dir(&spool)
+            .unwrap()
+            .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+            .collect();
+        contents.sort();
+        contents
+    };
+    let initial = batches();
+    assert_eq!(initial.len(), 1);
+    assert!(initial[0].contains("Keep this"));
+    assert!(initial[0].contains("[REDACTED:secret]"));
+    assert!(!initial[0].contains("synthetic-value"));
+    assert!(!initial[0].contains("injected text"));
+
+    let second =
+        r#"{"type":"assistant","sessionId":"synthetic-session","message":{"content":"New reply"}}"#;
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&transcript)
+        .unwrap()
+        .write_all(format!("{second}\n").as_bytes())
+        .unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    let after = batches();
+    assert_eq!(after.len(), 2);
+    assert_eq!(
+        after
+            .iter()
+            .filter(|batch| batch.contains("Keep this"))
+            .count(),
+        1
+    );
+    assert!(after.iter().any(|batch| batch.contains("New reply")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_skips_incognito_and_internal_sessions() {
+    let dir = tmp_dir("capture-skipped");
+    let transcript = dir.join("session.jsonl");
+    std::fs::write(
+        &transcript,
+        "{\"type\":\"user\",\"sessionId\":\"synthetic-session\",\"message\":{\"content\":\"private\"}}\n",
+    ).unwrap();
+    let (mut command, payload) = stop(&dir, &transcript);
+    command.env("AIMEM_INTERNAL", "1").env("AIMEM_OFF", "1");
+    invoke_stop(command, &payload);
+    assert!(!dir.join("data").exists());
+
+    let (mut command, payload) = stop(&dir, &transcript);
+    command.env("AIMEM_OFF", "1");
+    invoke_stop(command, &payload);
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    let session = dir.join("data/capture/synthetic-session");
+    assert!(session.join("incognito").is_file());
+    assert!(!session.join("spool").exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_returns_with_stdin_held_open_and_ignores_invalid_input() {
+    let dir = tmp_dir("capture-input");
+    let (mut command, _) = stop(&dir, &dir.join("missing"));
+    let mut child = command.spawn().unwrap();
+    let pipe = child.stdin.take().unwrap();
+    let start = Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() >= PROMPT {
+            child.kill().unwrap();
+            panic!("hook waited for stdin");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop(pipe);
+    assert_silent_success(&child.wait_with_output().unwrap());
+    let (command, _) = stop(&dir, &dir.join("missing"));
+    invoke_stop(command, b"{malformed");
+    assert!(!dir.join("data").exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_fails_open_when_spool_is_unwritable() {
+    let dir = tmp_dir("capture-unwritable");
+    std::fs::write(dir.join("data"), "regular file").unwrap();
+    let (command, payload) = stop(&dir, &dir.join("missing"));
+    invoke_stop(command, &payload);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("data")).unwrap(),
+        "regular file"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_retries_after_lock_contention_and_interrupted_write() {
+    let dir = tmp_dir("capture-recovery");
+    let session = dir.join("data/capture/synthetic-session");
+    std::fs::create_dir_all(&session).unwrap();
+    let lock = std::fs::File::create(session.join("lock")).unwrap();
+    lock.try_lock().unwrap();
+    let transcript = dir.join("session.jsonl");
+    std::fs::write(
+        &transcript,
+        "{\"type\":\"user\",\"sessionId\":\"synthetic-session\",\"message\":{\"content\":\"retry this\"}}\n",
+    )
+    .unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    assert!(!session.join("spool").exists());
+    drop(lock);
+
+    std::fs::write(session.join("pending.jsonl"), "partial batch").unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    let batch = session.join("spool/00000000000000000001.jsonl");
+    assert!(
+        std::fs::read_to_string(batch)
+            .unwrap()
+            .contains("retry this")
+    );
+    assert!(!session.join("pending.jsonl").exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn stop_recovers_from_an_empty_published_segment() {
+    let dir = tmp_dir("capture-corrupt");
+    let transcript = dir.join("session.jsonl");
+    std::fs::write(
+        &transcript,
+        "{\"type\":\"user\",\"sessionId\":\"synthetic-session\",\"message\":{\"content\":\"recover this\"}}\n",
+    )
+    .unwrap();
+    let spool = dir.join("data/capture/synthetic-session/spool");
+    std::fs::create_dir_all(&spool).unwrap();
+    std::fs::write(spool.join("00000000000000000001.jsonl"), "").unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    assert!(spool.join("00000000000000000001.corrupt").is_file());
+    assert!(
+        std::fs::read_to_string(spool.join("00000000000000000002.jsonl"))
+            .unwrap()
+            .contains("recover this")
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
