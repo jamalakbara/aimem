@@ -58,6 +58,7 @@ Walau seluruhnya Rust, kontrak antar-komponen tidak boleh bergantung pada tipe R
 ```
 crates/
   aimem-schema/     Tipe dan skema (record, event, API), JSON Schema      — tanpa dependensi internal
+  aimem-redact/     Penyaringan lokal yang dipakai bersama hook dan core
   aimem-core/       Logika: ekstraksi, dedupe/merge, retrieval, lifecycle
   aimem-providers/  LLMProvider, EmbeddingProvider (penyedia konkret)
   aimem-store/      Trait repositori + implementasi SQLite/Postgres

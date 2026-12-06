@@ -10,3 +10,6 @@ publish = false
 workspace = true
 
 [dependencies]
+aimem-store = { path = "../aimem-store" }
+aimem-providers = { path = "../aimem-providers" }
+sha2 = "0.10"

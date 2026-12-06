@@ -9,7 +9,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+default = ["openai-compat"]
+openai-compat = ["dep:ureq", "dep:serde_json"]
+
 [dependencies]
-serde.workspace = true
-serde_json.workspace = true
-ureq.workspace = true
+serde_json = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
