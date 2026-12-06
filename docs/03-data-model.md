@@ -208,3 +208,13 @@ Untuk capture awal, unit rantai §6 adalah satu `SessionEvent` yang lolos penyar
 SQLite menyimpan record dan evidence bersama dalam payload JSON dengan indeks unik `(workspace_id, content_fingerprint)`. Dedupe awal mempertahankan catatan pertama dengan judul dan badan ternormalisasi yang sama. Tabel internal `consumed_turn` menyimpan kunci unik `(workspace_id, extractor_version, turn_key)`. Tabel internal `extraction_chunk` menyimpan kunci `(workspace_id, extractor_version, chunk_hash)` dan token masukan/keluaran. Ketiganya ditulis dalam satu transaksi singkat setelah respons provider. Tabel lokal `extraction_attempt` mencatat workspace, versi, hash potongan, serta token masukan dan keluaran setiap respons yang melaporkan penggunaan, termasuk JSON yang ditolak. Waktu evidence pada irisan ini adalah waktu ingest. Segmen spool tetap tersedia setelah diproses.
 
 Keluaran prompt pilot v0 diadaptasi ke tipe record 03, yaitu `constraint → fact` dan `convention → preference`. Bukti harus menunjuk ke tepat satu event sumber. V0 belum mengeluarkan skor keyakinan, sehingga record berstatus `active` dan trust `unverified`. Metadata lokal memakai anggota `local`, bahasa `und`, scope `workspace`, dan `ttl_class=none`. Tidak ada inferensi visibilitas pribadi dari teks sumber.
+
+
+## 15. Penanda briefing lokal (M1, D64)
+
+`capture/<session-id>/briefing.json` adalah penanda sesi lokal di luar segmen JSONL. Isinya objek dengan field `injected`, larik ULID record yang disiapkan untuk dikirim dalam satu briefing. Tidak menyimpan judul, isi, atau bukti. Publikasi atomik dilakukan di bawah lock sesi sebelum hook menulis konteks. Jika proses berhenti antara publikasi dan penulisan konteks, hook berikutnya melewati briefing untuk sesi tersebut.
+
+
+D65 menambah `workspace_id` dan `boundary` opsional pada penanda briefing. Jika file transkrip tersedia, `boundary` memuat `offset` (panjang file sebelum injeksi), `dev`, dan `ino`. Penanda lama atau tanpa identitas yang cocok tidak digunakan untuk menolak bukti.
+
+D67 menambah `capture/<session-id>/prompt-injections.json`, sebuah larik hingga 24 penanda dengan bentuk yang sama dengan `briefing.json`. Setiap penanda memiliki batasnya sendiri. Hook memperbaruinya secara atomik di bawah lock sesi dan hanya mencatat ref record yang akan dikirim. SQLite menyimpan indeks turunan `memory_fts` dengan ID, judul, dan isi record workspace. Indeks diperbarui bersama penyimpanan record.

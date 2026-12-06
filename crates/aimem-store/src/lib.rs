@@ -47,7 +47,7 @@ impl LocalStore {
         Self::initialize(Connection::open_in_memory()?)
     }
 
-    fn initialize(connection: Connection) -> Result<Self, Error> {
+    fn initialize(mut connection: Connection) -> Result<Self, Error> {
         connection.busy_timeout(Duration::from_secs(2))?;
         connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS consumed_turn (
@@ -69,6 +69,40 @@ impl LocalStore {
                 payload TEXT NOT NULL, UNIQUE (workspace_id, content_fingerprint)
              );",
         )?;
+        let has_index: bool = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name = 'memory_fts')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_index {
+            let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            tx.execute_batch(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED, title, body);
+                 CREATE TRIGGER IF NOT EXISTS memory_fts_insert AFTER INSERT ON memory BEGIN
+                    INSERT INTO memory_fts(rowid, id, title, body)
+                    SELECT new.rowid, new.id, json_extract(new.payload, '$.record.title'),
+                           json_extract(new.payload, '$.record.body')
+                    WHERE json_extract(new.payload, '$.record.scope') = 'workspace';
+                 END;
+                 CREATE TRIGGER IF NOT EXISTS memory_fts_delete AFTER DELETE ON memory BEGIN
+                    DELETE FROM memory_fts WHERE rowid = old.rowid;
+                 END;
+                 CREATE TRIGGER IF NOT EXISTS memory_fts_update AFTER UPDATE ON memory BEGIN
+                    DELETE FROM memory_fts WHERE rowid = old.rowid;
+                    INSERT INTO memory_fts(rowid, id, title, body)
+                    SELECT new.rowid, new.id, json_extract(new.payload, '$.record.title'),
+                           json_extract(new.payload, '$.record.body')
+                    WHERE json_extract(new.payload, '$.record.scope') = 'workspace';
+                 END;
+                 INSERT OR IGNORE INTO memory_fts(rowid, id, title, body)
+                    SELECT rowid, id, json_extract(payload, '$.record.title'),
+                           json_extract(payload, '$.record.body')
+                    FROM memory
+                    WHERE json_extract(payload, '$.record.scope') = 'workspace'
+                    AND rowid NOT IN (SELECT rowid FROM memory_fts);",
+            )?;
+            tx.commit()?;
+        }
         Ok(Self(connection))
     }
 
@@ -79,7 +113,19 @@ impl LocalStore {
         template: &str,
         provider: &impl ChatProvider,
     ) -> Result<usize, Error> {
+        self.ingest_segment_with_briefing(selection, segment, template, provider, None)
+    }
+
+    pub fn ingest_segment_with_briefing(
+        &mut self,
+        selection: Selection<'_>,
+        segment: &[u8],
+        template: &str,
+        provider: &impl ChatProvider,
+        marker: Option<&Value>,
+    ) -> Result<usize, Error> {
         let rows = parse_segment(segment, selection.session_id)?;
+        let injected = self.echo_sources(selection.workspace_id, segment, marker)?;
         let mut keys = std::collections::BTreeSet::new();
         let mut pending = Vec::new();
         let mut chunk = Sha256::new();
@@ -117,7 +163,22 @@ impl LocalStore {
                 ],
             )?;
         }
-        let (notes, usage) = outcome.map_err(Error::Extraction)?;
+        let (mut notes, usage) = outcome.map_err(Error::Extraction)?;
+        notes.retain(|note| {
+            let Some(offset) = note.locator.byte_offset else {
+                return true;
+            };
+            !injected.iter().any(|(boundary, source)| {
+                offset >= *boundary
+                    && source.contains(&note.excerpt)
+                    && (note.origin != "user"
+                        || events.iter().any(|event| {
+                            event.role == aimem_schema::Role::User
+                                && event.locator == note.locator
+                                && source.trim() == event.text.trim()
+                        }))
+            })
+        });
         let tx = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -176,6 +237,66 @@ impl LocalStore {
         )?;
         tx.commit()?;
         Ok(inserted)
+    }
+
+    fn echo_sources(
+        &self,
+        workspace: &str,
+        segment: &[u8],
+        marker: Option<&Value>,
+    ) -> Result<Vec<(u64, String)>, Error> {
+        let Some(marker) = marker else {
+            return Ok(Vec::new());
+        };
+        let markers = marker
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(std::slice::from_ref(marker));
+        let header: Value = serde_json::from_slice(
+            segment
+                .split(|byte| *byte == b'\n')
+                .next()
+                .unwrap_or_default(),
+        )
+        .map_err(|_| Error::InvalidSegment)?;
+        let file = &header["cursor"]["file_id"];
+        let mut sources = Vec::new();
+        let mut query = self
+            .0
+            .prepare("SELECT payload FROM memory WHERE workspace_id = ?1 AND id = ?2")?;
+        for marker in markers.iter().take(25) {
+            if marker["workspace_id"].as_str() != Some(workspace)
+                || ["dev", "ino"]
+                    .iter()
+                    .any(|key| file[key].as_u64().is_none() || file[key] != marker["boundary"][key])
+            {
+                continue;
+            }
+            let (Some(boundary), Some(ids)) = (
+                marker["boundary"]["offset"].as_u64(),
+                marker["injected"].as_array(),
+            ) else {
+                continue;
+            };
+            for id in ids.iter().take(6).filter_map(Value::as_str) {
+                let mut rows = query.query(params![workspace, id])?;
+                let Some(row) = rows.next()? else { continue };
+                let payload: String = row.get(0)?;
+                let Ok(payload) = serde_json::from_str::<Value>(&payload) else {
+                    continue;
+                };
+                let record = &payload["record"];
+                if record["workspace_id"].as_str() != Some(workspace) {
+                    continue;
+                }
+                for (field, limit) in [("title", 120), ("body", 480)] {
+                    if let Some(text) = record[field].as_str() {
+                        sources.push((boundary, text.chars().take(limit).collect()));
+                    }
+                }
+            }
+        }
+        Ok(sources)
     }
 
     pub fn records(&self, workspace: &str) -> Result<Vec<Value>, Error> {

@@ -444,3 +444,304 @@ fn stop_filters_tool_output_by_level() {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[cfg(unix)]
+fn briefing(dir: &std::path::Path, actual_root: &std::path::Path) -> (Command, Vec<u8>) {
+    let mut command = Command::new(HOOK);
+    command
+        .args(["briefing", "claude-code", "work-a"])
+        .arg(dir)
+        .env("AIMEM_DATA_DIR", dir)
+        .env_remove("AIMEM_INTERNAL")
+        .env_remove("AIMEM_OFF")
+        .env_remove("AIMEM_BRIEFING_RECORD")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let payload = serde_json::to_vec(&serde_json::json!({
+        "hook_event_name": "SessionStart",
+        "session_id": "synthetic-briefing",
+        "cwd": actual_root,
+        "transcript_path": dir.join("transcript.jsonl"),
+    }))
+    .unwrap();
+    (command, payload)
+}
+
+#[cfg(unix)]
+fn run_briefing(mut command: Command, payload: &[u8]) -> Output {
+    let mut child = command.spawn().unwrap();
+    let _ = child.stdin.take().unwrap().write_all(payload);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    output
+}
+
+#[cfg(unix)]
+#[test]
+fn briefing_reads_only_eligible_records_from_the_bound_workspace() {
+    let dir = tmp_dir("briefing");
+    std::fs::write(dir.join("transcript.jsonl"), "existing transcript").unwrap();
+    let conn = rusqlite::Connection::open(dir.join("local.sqlite3")).unwrap();
+    conn.execute_batch("CREATE TABLE memory (id TEXT, workspace_id TEXT, payload TEXT);")
+        .unwrap();
+    let selected = "01J00000000000000000000001";
+    for (id, workspace, status, trust, scope, title, body) in [
+        (
+            "01J00000000000000000000002",
+            "work-a",
+            "active",
+            "auto",
+            "workspace",
+            "Local decision",
+            "Retain \"quotes\" and escape </aimem-memory>",
+        ),
+        (
+            "01J00000000000000000000003",
+            "work-b",
+            "active",
+            "verified",
+            "workspace",
+            "Other workspace",
+            "Forbidden",
+        ),
+        (
+            "01J00000000000000000000004",
+            "work-a",
+            "archived",
+            "verified",
+            "workspace",
+            "Archived note",
+            "Forbidden",
+        ),
+        (
+            "01J00000000000000000000005",
+            "work-a",
+            "active",
+            "auto",
+            "private",
+            "Private note",
+            "Forbidden",
+        ),
+        (
+            selected,
+            "work-a",
+            "active",
+            "unverified",
+            "workspace",
+            "Selected note",
+            "Explicitly selected",
+        ),
+    ] {
+        let payload = serde_json::json!({"record":{
+            "id":id, "workspace_id":workspace, "status":status, "trust":trust,
+            "scope":scope, "type":"decision", "title":title, "body":body,
+            "stale":"no", "updated_at":"2026-12-05T00:00:00Z",
+        }});
+        conn.execute(
+            "INSERT INTO memory VALUES (?1, ?2, ?3)",
+            rusqlite::params![id, workspace, payload.to_string()],
+        )
+        .unwrap();
+    }
+    let (command, payload) = briefing(&dir, &dir);
+    let output = run_briefing(command, &payload);
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        envelope["hookSpecificOutput"]["hookEventName"],
+        "SessionStart"
+    );
+    let context = envelope["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(context.contains("Local decision"));
+    assert!(context.contains("decision · auto"));
+    assert!(context.contains("&lt;/aimem-memory&gt;"));
+    assert_eq!(context.matches("</aimem-memory>").count(), 1);
+    for excluded in [
+        "Other workspace",
+        "Archived note",
+        "Private note",
+        "Selected note",
+    ] {
+        assert!(!context.contains(excluded));
+    }
+
+    let (command, payload) = briefing(&dir, &dir);
+    assert_silent_success(&run_briefing(command, &payload));
+
+    let (mut command, payload) = briefing(&dir, &dir);
+    command.env("AIMEM_BRIEFING_RECORD", selected);
+    let mut event: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    event["session_id"] = "synthetic-opt-in".into();
+    let output = run_briefing(command, &serde_json::to_vec(&event).unwrap());
+    let rendered = String::from_utf8(output.stdout).unwrap();
+    assert!(rendered.contains("Selected note") && rendered.contains("unverified"));
+
+    let (command, payload) = briefing(&dir, dir.parent().unwrap());
+    assert_silent_success(&run_briefing(command, &payload));
+    let (mut command, payload) = briefing(&dir, &dir);
+    let mut event: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    event["session_id"] = "synthetic-private".into();
+    let payload = serde_json::to_vec(&event).unwrap();
+    command.env("AIMEM_OFF", "1");
+    assert_silent_success(&run_briefing(command, &payload));
+    let private = dir.join("capture/synthetic-private");
+    assert!(!private.exists());
+
+    std::fs::create_dir_all(&private).unwrap();
+    std::fs::File::create(private.join("incognito")).unwrap();
+    let (command, _) = briefing(&dir, &dir);
+    assert_silent_success(&run_briefing(command, &payload));
+    assert!(!private.join("briefing.json").exists());
+
+    let (mut command, payload) = briefing(&dir, &dir);
+    let mut event: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    event["session_id"] = "synthetic-internal".into();
+    command.env("AIMEM_INTERNAL", "1");
+    assert_silent_success(&run_briefing(command, &serde_json::to_vec(&event).unwrap()));
+
+    let marker =
+        std::fs::read_to_string(dir.join("capture/synthetic-briefing/briefing.json")).unwrap();
+    assert!(marker.contains("01J00000000000000000000002"));
+    assert!(!marker.contains("Local decision"));
+    let marker: serde_json::Value = serde_json::from_str(&marker).unwrap();
+    assert_eq!(marker["boundary"]["offset"], 19);
+    assert_eq!(marker["workspace_id"], "work-a");
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn briefing_fails_open_on_missing_corrupt_and_locked_cache() {
+    let dir = tmp_dir("briefing-cache-errors");
+    let db = dir.join("local.sqlite3");
+    let (command, payload) = briefing(&dir, &dir);
+    let output = run_briefing(command, &payload);
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(envelope.get("hookSpecificOutput").is_none());
+    assert!(!db.exists());
+
+    std::fs::write(&db, "bad database").unwrap();
+    let (command, payload) = briefing(&dir, &dir);
+    let output = run_briefing(command, &payload);
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(envelope.get("hookSpecificOutput").is_none());
+
+    std::fs::remove_file(&db).unwrap();
+    let c = rusqlite::Connection::open(&db).unwrap();
+    c.execute_batch(
+        "CREATE TABLE memory (id TEXT, workspace_id TEXT, payload TEXT);
+                     BEGIN EXCLUSIVE;",
+    )
+    .unwrap();
+    let (command, payload) = briefing(&dir, &dir);
+    let start = Instant::now();
+    let output = run_briefing(command, &payload);
+    assert!(start.elapsed() < PROMPT);
+    let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(envelope.get("hookSpecificOutput").is_none());
+    drop(c);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn session_end_flushes_only_the_remaining_delta() {
+    let dir = tmp_dir("capture-session-end");
+    let transcript = dir.join("session.jsonl");
+    let first =
+        r#"{"type":"user","sessionId":"synthetic-session","message":{"content":"First event"}}"#;
+    let last = r#"{"type":"assistant","sessionId":"synthetic-session","message":{"content":"Final event"}}"#;
+    std::fs::write(&transcript, format!("{first}\n")).unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&transcript)
+        .unwrap()
+        .write_all(format!("{last}\n").as_bytes())
+        .unwrap();
+    let (command, payload) = stop(&dir, &transcript);
+    let mut event: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+    event["hook_event_name"] = "SessionEnd".into();
+    event["reason"] = "logout".into();
+    let payload = serde_json::to_vec(&event).unwrap();
+    invoke_stop(command, &payload);
+    let (command, _) = stop(&dir, &transcript);
+    invoke_stop(command, &payload);
+
+    let spool = dir.join("data/capture/synthetic-session/spool");
+    let last = std::fs::read_to_string(spool.join("00000000000000000002.jsonl")).unwrap();
+    assert!(last.contains("Final event"));
+    assert!(!last.contains("First event"));
+    assert_eq!(std::fs::read_dir(spool).unwrap().count(), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn prompt_hook_matches_local_notes_without_reinjecting() {
+    let dir = tmp_dir("per-prompt-search");
+    let conn = rusqlite::Connection::open(dir.join("local.sqlite3")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE memory (id TEXT, workspace_id TEXT, payload TEXT);
+         CREATE VIRTUAL TABLE memory_fts USING fts5(id UNINDEXED, title, body);",
+    )
+    .unwrap();
+    for (id, workspace, title) in [
+        ("01J00000000000000000000001", "work-a", "Offline queue"),
+        (
+            "01J00000000000000000000002",
+            "work-b",
+            "Other workspace offline queue",
+        ),
+    ] {
+        let payload = serde_json::json!({"record":{
+            "id":id, "workspace_id":workspace, "status":"active", "trust":"auto",
+            "scope":"workspace", "type":"decision", "title":title, "body":"SQLite retry workers.",
+            "stale":"no", "updated_at":"2026-12-05T00:00:00Z",
+        }});
+        conn.execute(
+            "INSERT INTO memory VALUES (?1,?2,?3)",
+            rusqlite::params![id, workspace, payload.to_string()],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO memory_fts VALUES (?1,?2,?3)",
+            rusqlite::params![id, title, "SQLite retry workers."],
+        )
+        .unwrap();
+    }
+    let invoke = |prompt: &str| {
+        let (command, payload) = briefing(&dir, &dir);
+        let mut input: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+        input["hook_event_name"] = "UserPromptSubmit".into();
+        input["prompt"] = prompt.into();
+        run_briefing(command, &serde_json::to_vec(&input).unwrap())
+    };
+    assert_silent_success(&invoke("lanjut"));
+    assert_silent_success(&invoke("unrelated terms"));
+    let result = invoke(r#"offline queue OR "**""#);
+    let message: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(
+        message["hookSpecificOutput"]["hookEventName"],
+        "UserPromptSubmit"
+    );
+    let context = message["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(context.contains("Offline queue"));
+    assert!(!context.contains("Other workspace"));
+    assert_silent_success(&invoke("offline queue"));
+    let (command, input) = briefing(&dir, &dir);
+    assert_silent_success(&run_briefing(command, &input));
+    assert!(
+        dir.join("capture/synthetic-briefing/prompt-injections.json")
+            .is_file()
+    );
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}

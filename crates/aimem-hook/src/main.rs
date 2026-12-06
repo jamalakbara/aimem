@@ -21,6 +21,17 @@ fn main() -> ExitCode {
             return;
         }
 
+        #[cfg(unix)]
+        if let [command, agent, workspace, root] = args.as_slice()
+            && command == "briefing"
+            && agent == "claude-code"
+        {
+            if !internal {
+                let _ = aimem_hook::briefing::run(workspace, root, io::stdout().lock());
+            }
+            return;
+        }
+
         let _ = aimem_hook::run(&args, internal, io::stdout().lock());
     });
     ExitCode::SUCCESS

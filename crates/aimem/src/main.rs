@@ -81,6 +81,16 @@ fn run() -> Result<usize, &'static str> {
         session_id: session,
         version: &version,
     };
+    let mut markers = Vec::new();
+    if let Some(briefing) = read_marker(&base.join("briefing.json")) {
+        markers.push(briefing);
+    }
+    if let Some(serde_json::Value::Array(injections)) =
+        read_marker(&base.join("prompt-injections.json"))
+    {
+        markers.extend(injections.into_iter().take(24));
+    }
+    let briefing = (!markers.is_empty()).then_some(serde_json::Value::Array(markers));
     let mut count = 0;
     for segment in segments {
         if incognito(&base)? {
@@ -91,7 +101,13 @@ fn run() -> Result<usize, &'static str> {
             .and_then(|file| file.take(SEGMENT_LIMIT + 1).read_to_end(&mut bytes))
             .map_err(|_| "Cannot read a spool segment.")?;
         count += store
-            .ingest_segment(selection, &bytes, &template, &provider)
+            .ingest_segment_with_briefing(
+                selection,
+                &bytes,
+                &template,
+                &provider,
+                briefing.as_ref(),
+            )
             .map_err(|error| match error {
                 aimem_store::Error::InvalidSegment => "Invalid spool segment.",
                 aimem_store::Error::ChangedDuringExtraction => {
@@ -106,6 +122,22 @@ fn run() -> Result<usize, &'static str> {
             })?;
     }
     Ok(count)
+}
+
+fn read_marker(path: &Path) -> Option<serde_json::Value> {
+    if !path.symlink_metadata().ok()?.file_type().is_file() {
+        return None;
+    }
+    let mut marker = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(16_385)
+        .read_to_end(&mut marker)
+        .ok()?;
+    if marker.len() > 16_384 {
+        return None;
+    }
+    serde_json::from_slice(&marker).ok()
 }
 
 fn valid_id(id: &str) -> bool {
