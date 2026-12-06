@@ -77,6 +77,16 @@ pub fn read_delta_from<S: TranscriptSource>(
     delta::read_delta_from(src, cursor, limit, parse_line)
 }
 
+/// Capture uses an allowlisted summary instead of copying arbitrary strings
+/// (commands, edits, and other tool inputs) into the local spool.
+pub fn read_capture_delta_from<S: TranscriptSource>(
+    src: &mut S,
+    cursor: &Cursor,
+    limit: u64,
+) -> io::Result<Delta> {
+    delta::read_delta_from(src, cursor, limit, parse_capture_line)
+}
+
 /// Parses the complete lines of `bytes`, which start at `cursor.offset` in
 /// the file (pure; no I/O). See [`crate::delta`] for the partial and
 /// oversized line rules.
@@ -85,6 +95,25 @@ pub fn parse_delta(bytes: &[u8], cursor: &Cursor, limit_reached: bool) -> Delta 
 }
 
 fn parse_line(line: &[u8], offset: u64, out: &mut Vec<SessionEvent>, stats: &mut DeltaStats) {
+    parse_line_with_summary(line, offset, out, stats, args_summary);
+}
+
+fn parse_capture_line(
+    line: &[u8],
+    offset: u64,
+    out: &mut Vec<SessionEvent>,
+    stats: &mut DeltaStats,
+) {
+    parse_line_with_summary(line, offset, out, stats, capture_args_summary);
+}
+
+fn parse_line_with_summary(
+    line: &[u8],
+    offset: u64,
+    out: &mut Vec<SessionEvent>,
+    stats: &mut DeltaStats,
+    summarize: fn(&Value) -> String,
+) {
     let Ok(Value::Object(entry)) = serde_json::from_slice::<Value>(line) else {
         stats.malformed += 1;
         return;
@@ -121,6 +150,7 @@ fn parse_line(line: &[u8], offset: u64, out: &mut Vec<SessionEvent>, stats: &mut
         ts: entry.get("timestamp").and_then(Value::as_str),
         entry_id: entry.get("uuid").and_then(Value::as_str),
         offset,
+        summarize,
     };
     match message.get("content") {
         Some(Value::String(_)) if base.generated => {}
@@ -146,6 +176,7 @@ struct Base<'a> {
     ts: Option<&'a str>,
     entry_id: Option<&'a str>,
     offset: u64,
+    summarize: fn(&Value) -> String,
 }
 
 impl Base<'_> {
@@ -201,7 +232,7 @@ fn parse_block(
             let tool = ToolInfo {
                 name: b.get("name").and_then(Value::as_str).map(str::to_owned),
                 call_id: b.get("id").and_then(Value::as_str).map(str::to_owned),
-                args_summary: Some(args_summary(b.get("input").unwrap_or(&Value::Null))),
+                args_summary: Some((base.summarize)(b.get("input").unwrap_or(&Value::Null))),
                 error: false,
             };
             out.push(base.event(i, Role::Tool, String::new(), Some(tool)));
@@ -259,6 +290,44 @@ fn result_text(content: Option<&Value>, stats: &mut DeltaStats) -> String {
 pub fn args_summary(input: &Value) -> String {
     let json = serde_json::to_string(&shorten_strings(input)).unwrap_or_default();
     truncate_chars(&json, ARGS_SUMMARY_CHARS)
+}
+
+fn capture_args_summary(input: &Value) -> String {
+    let mut summary = Map::new();
+    for key in [
+        "limit",
+        "offset",
+        "replace_all",
+        "recursive",
+        "file_path",
+        "path",
+        "notebook_path",
+    ] {
+        let Some(value) = input.get(key) else {
+            continue;
+        };
+        let permitted = match key {
+            "limit" | "offset" => value.is_u64(),
+            "replace_all" | "recursive" => value.is_boolean(),
+            _ => value.as_str().is_some_and(|path| {
+                !path.is_empty()
+                    && path.chars().count() <= ARGS_VALUE_CHARS
+                    && !path.chars().any(char::is_control)
+            }),
+        };
+        if permitted {
+            summary.insert(key.to_owned(), value.clone());
+            if serde_json::to_string(&summary)
+                .unwrap_or_default()
+                .chars()
+                .count()
+                > ARGS_SUMMARY_CHARS
+            {
+                summary.remove(key);
+            }
+        }
+    }
+    serde_json::to_string(&summary).unwrap_or_default()
 }
 
 fn shorten_strings(v: &Value) -> Value {

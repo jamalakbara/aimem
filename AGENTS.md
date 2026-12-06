@@ -6,7 +6,7 @@ Versi minimal (D48). Aturan lengkap ada di [docs/19-working-agreements.md](docs/
 Proyek baru (v2) di branch `development`, **M0 selesai (G0)**, berikutnya **M1, minggu 3** (lihat [docs/15](docs/15-roadmap-and-milestones.md)). Dokumen v0.2 disetujui (D49). Ada kerangka Cargo workspace (stub sesuai 17 §2), CI, kerangka `aimem-hook` yang fail-open, dan pembaca transkrip Claude Code (`aimem-adapters::claude_code`) dengan fixture sintetis, serta harness eval (`aimem-eval`, kasus sintetis di `fixtures/eval/`, prompt di `prompts/`, hasil di docs/13 §7–9) yang menjalankan setiap agent, tes, dan judge di sandbox bubblewrap (D55). Replay set 14 kasus (dev + held-out, D56) sudah beku dan baseline memory-off G0 tercatat (docs/13 §9); Rekrutmen GU ditunda dari M0 (D57). `main` menyimpan aimem v1 dan tidak boleh diubah oleh pekerjaan v2.
 
 ## Baca dulu
-`docs/README.md`, `00`, `02`, `03`, dokumen untuk area yang disentuh, lalu `15` (milestone paling awal yang belum selesai) dan `16` (keputusan D1–D62 dan pertanyaan terbuka). Pertanyaan terbuka: pakai default yang tercantum, dan catat pilihan di PR.
+`docs/README.md`, `00`, `02`, `03`, dokumen untuk area yang disentuh, lalu `15` (milestone paling awal yang belum selesai) dan `16` (keputusan D1–D63 dan pertanyaan terbuka). Pertanyaan terbuka: pakai default yang tercantum, dan catat pilihan di PR.
 
 ## Yang tidak boleh dilanggar
 1. **`docs/03` adalah kontrak.** Jangan menambah tipe, status, atau field tanpa mengubah 03 di PR yang sama.

@@ -68,6 +68,7 @@
 | D60 | **Konvensi setelah M0 (2026-12-05).** Pertahankan Q12 dan Q14. Bawa pelajaran, dokumen, dan pola evaluasi v1 sesuai 18. Gunakan Bahasa Indonesia untuk dokumen dan bahasa Inggris untuk identifier serta pesan CLI. | 18, 19 |
 | D61 | **Capture Stop lokal M1 (2026-12-05).** Publikasikan delta dan kursor dalam satu segmen JSONL atomik per sesi. Pakai lock tanpa menunggu, penanda incognito di luar spool, dan filter lokal sebelum membentuk rantai hash. Jalur pertama mendukung Claude Code di Linux/macOS. | 03 §13, 04 §1.1, 11 §3 |
 | D62 | **Ekstraksi lokal awal dari spool (2026-12-05).** CLI menjalankan satu sesi yang dipilih eksplisit memakai prompt pilot v0 dan kandidat OpenAI yang sudah dipakai di pilot. Bukti harus cocok dengan satu event dan trust tetap unverified karena v0 belum memberi skor. SQLite menyimpan turn, penggunaan token, record, dan evidence secara atomik. Keputusan model default tetap mengikuti Q1. | 03 §14, 04 §3.1 |
+| D63 | **Level keluaran tool untuk capture Claude Code (M1).** Pilihan lokal `AIMEM_TOOL_OUTPUT` menerima `drop`, `errors` (default sementara), dan `full`. Nilai lain memilih `drop`. Simpan nama dan hanya argumen yang diizinkan. Path yang terdeteksi mengandung secret dibuang. Pesan error dibatasi 512 karakter pada `errors`; semua hasil dibatasi 2.048 pada `full`, setelah pemindaian. Default akhir menunggu ablation. | 03 §13, 04 §2 |
 
 ## 2. Diputuskan sebagai usulan (menunggu konfirmasi)
 

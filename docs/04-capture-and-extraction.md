@@ -26,7 +26,7 @@ Pada Linux dan macOS, pasang perintah `/path/ke/aimem-hook capture claude-code` 
 
 Direktori data diambil dari `AIMEM_DATA_DIR` absolut, lalu `XDG_DATA_HOME/aimem`, lalu `~/.local/share/aimem`. Spool berada di `capture/<session_id>/spool/` di bawah direktori data. `AIMEM_OFF=1` menulis penanda lokal `incognito` di direktori sesi, di luar spool. Pemanggilan berikutnya untuk sesi tersebut melewati pengambilan data. Sesi dengan `AIMEM_INTERNAL=1` dilewati sebelum membaca masukan.
 
-Penyaringan awal membuang blok memori dan argumen tool, melewati hasil tool yang sukses, menyimpan pesan error tool hingga 512 karakter, serta mengganti secret yang terdeteksi oleh pola atau ambang entropi. Pilihan tiga level penyaringan, pengelolaan retensi spool, dan pembacaan cadangan oleh daemon ditangani di irisan berikutnya.
+Capture membuang blok memori dan mengganti secret yang terdeteksi oleh pola atau ambang entropi. Atur `AIMEM_TOOL_OUTPUT=drop|errors|full` pada perintah hook untuk workspace terkait (D63). Bila variabel tidak disetel, hook memakai `errors`. Nilai yang tidak dikenal memakai `drop`. Pengelolaan retensi spool dan pembacaan cadangan oleh daemon ditangani di irisan berikutnya.
 
 Uji langsung di Linux (2026-12-05) memakai satu sesi Claude Code Haiku dengan dua giliran sintetis. Hook `Stop` menerbitkan dua segmen berisi masing-masing dua event dengan kunci yang tidak berulang. Uji memakai langganan dengan biaya setara API sekitar US$0,00159. Konfigurasi, transkrip, dan spool uji tersimpan di direktori sementara yang dibersihkan setelah uji.
 
@@ -38,14 +38,16 @@ Urutan, semuanya **di device**, sebelum spool diunggah:
 
    | Level | Isi | Catatan |
    |-------|-----|---------|
-   | `drop` | Hanya nama tool dan ringkasan argumen | Paling murah; berisiko kehilangan "attempt gagal" |
-   | `errors` (**default awal**) | `drop` + pesan error terpotong + **path yang disentuh** | Menjaga sinyal kegagalan |
-   | `full` | Keluaran terpotong per ukuran | Paling mahal dan paling banyak memuat secret; tetap lewat pindai |
+   | `drop` | Nama tool dan ringkasan opsi numerik/boolean yang diizinkan | Paling murah; berisiko kehilangan "attempt gagal" |
+   | `errors` (**default awal**) | `drop` + pesan error hingga 512 karakter + path dari argumen tool yang diizinkan | Menjaga sinyal kegagalan |
+   | `full` | `errors` + hasil sukses, dengan batas 2.048 karakter untuk setiap hasil | Paling mahal dan paling banyak memuat secret; tetap lewat pindai |
 
-   Prompt pengguna dan teks agent selalu dipertahankan. Level default dikunci setelah ablation recall vs biaya di M1 (13 §4.2).
+   Prompt pengguna dan teks agent selalu dipertahankan. Level default dikunci setelah ablation recall vs biaya di M1 (13 §4.2). Perubahan level berlaku pada delta berikutnya. Segmen yang sudah tertulis tetap memakai level saat ditangkap. Jika transkrip ditulis ulang setelah perubahan level, turn hasil tool bisa memperoleh kunci baru karena isi tersaringnya berbeda. Metadata argumen tersimpan di spool. Perbandingan empiris dampaknya pada ekstraksi masih akan dilakukan.
 4. **Pindai secret** (aturan pola + entropi). Temuan diganti penanda `[REDACTED:<jenis>]`. Pindai kedua dilakukan di server (10 §3).
 5. **Pembatasan ukuran** per event dan per sesi.
 6. **Aturan pengecualian** per workspace (mis. folder atau pola yang tidak boleh ditangkap).
+
+Benchmark release Linux memakai 50 pengukuran dan 5 pemanasan. Start hook dengan satu kueri FTS5 memiliki median 3,05 ms. Capture `Stop` pada level `full` dengan input sintetis 22.210 byte memiliki median 5,76 ms dan p95 9,16 ms.
 
 ## 3. Pipeline ekstraksi
 
