@@ -50,6 +50,16 @@ pub fn parse_context_request(input: &[u8]) -> Option<ContextRequest> {
     Some(session)
 }
 
+/// A synthetic SessionStart request for replaying the briefing hook.
+pub fn replay_session_start(cwd: &std::path::Path) -> serde_json::Value {
+    serde_json::json!({
+        "hook_event_name": "SessionStart",
+        "session_id": "eval-replay",
+        "cwd": cwd,
+        "source": "startup"
+    })
+}
+
 pub fn briefing_output(status: &str, context: Option<&str>, per_prompt: bool) -> serde_json::Value {
     let mut output = serde_json::json!({"systemMessage": status});
     if let Some(context) = context {

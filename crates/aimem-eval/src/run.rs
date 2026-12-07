@@ -1,5 +1,5 @@
 //! One end-to-end run (docs/13 §2): copy the case repo, run the agent on
-//! the follow-up task (memory off, or with the oracle memory block), then
+//! the follow-up task under the selected memory condition, then
 //! apply the success check.
 
 use crate::case::{CHECKS_PLACEHOLDER, Case, Split, SuccessCheck};
@@ -14,7 +14,7 @@ use aimem_adapters::{claude_code, codex};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -29,11 +29,20 @@ pub enum AgentKind {
 pub enum Condition {
     /// No memory (baseline).
     Off,
+    /// Product briefing backed by an isolated, pre-ingested case database.
+    On,
     /// All labelled facts injected at SessionStart: the upper bound.
     Oracle,
 }
 
+pub struct LocalMemory {
+    pub hook: PathBuf,
+    pub stores: PathBuf,
+    pub workspace: String,
+}
+
 pub struct RunOptions {
+    pub memory: Option<LocalMemory>,
     pub model: Option<String>,
     pub reasoning_effort: Option<String>,
     pub judge_model: String,
@@ -143,6 +152,72 @@ pub fn run_case(
     rec
 }
 
+/// Run the real hook in a separate, offline sandbox so the agent only
+/// receives the briefing it would see through SessionStart.
+fn prepare_briefing(
+    exec: &dyn Exec,
+    case: &Case,
+    memory: &LocalMemory,
+    run_dir: &Path,
+    work: &Path,
+) -> Result<PathBuf, String> {
+    let source = memory.stores.join(&case.id);
+    let database = source.join("local.sqlite3");
+    if !database.is_file() {
+        return Err(format!("Missing case database: {}", database.display()));
+    }
+    let data = run_dir.join("memory");
+    let capture = data.join("capture");
+    std::fs::create_dir_all(&capture).map_err(|e| e.to_string())?;
+    let input = run_dir.join("memory-hook-input.json");
+    std::fs::write(
+        &input,
+        claude_code::hook::replay_session_start(work).to_string(),
+    )
+    .map_err(|e| e.to_string())?;
+    let mut env = vec![("AIMEM_DATA_DIR".into(), data.to_string_lossy().into_owned())];
+    match std::fs::read_to_string(source.join("briefing-record")) {
+        Ok(id) => env.push(("AIMEM_BRIEFING_RECORD".into(), id.trim().to_owned())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("Read briefing selection: {e}")),
+    }
+    let out = exec
+        .run(&ProcSpec {
+            program: "bash".into(),
+            args: vec![
+                "-c".into(),
+                "exec \"$@\" < \"$0\"".into(),
+                input.to_string_lossy().into_owned(),
+                memory.hook.to_string_lossy().into_owned(),
+                "briefing".into(),
+                "claude-code".into(),
+                memory.workspace.clone(),
+                work.to_string_lossy().into_owned(),
+            ],
+            cwd: work.to_path_buf(),
+            env,
+            timeout: Duration::from_secs(2),
+            sandbox: Some(Policy {
+                writable: vec![capture],
+                readable: vec![input, memory.hook.clone(), work.to_path_buf()],
+                files: vec![(database, data.join("local.sqlite3"))],
+                network: false,
+            }),
+        })
+        .map_err(|e| format!("Run product briefing: {e}"))?;
+    if out.timed_out || out.code != Some(0) {
+        return Err("Product briefing process failed".into());
+    }
+    let output: serde_json::Value = serde_json::from_str(&out.stdout)
+        .map_err(|e| format!("Invalid product briefing output: {e}"))?;
+    if !output.is_object() {
+        return Err("Product briefing output must be a JSON object".into());
+    }
+    let path = run_dir.join("memory-hook-output.json");
+    std::fs::write(&path, output.to_string()).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 fn run_inner(
     exec: &dyn Exec,
     case: &Case,
@@ -157,17 +232,27 @@ fn run_inner(
     let work = run_dir.join("work");
     copy_dir(&case.dir.join("repo"), &work).map_err(|e| format!("copy repo: {e}"))?;
 
-    let mut readable = vec![];
-    let hook = match rec.condition {
+    let output = match rec.condition {
         Condition::Off => None,
+        Condition::On => {
+            if rec.agent != AgentKind::Claude {
+                return Err("Memory-on is available only for Claude Code".into());
+            }
+            let memory = opts
+                .memory
+                .as_ref()
+                .ok_or("Missing memory-on configuration")?;
+            Some(prepare_briefing(exec, case, memory, run_dir, &work)?)
+        }
         Condition::Oracle => {
             let path = run_dir.join("oracle-hook-output.json");
             std::fs::write(&path, oracle_hook_output(case)).map_err(|e| e.to_string())?;
-            let hook = format!("cat {}", shell_quote(&path.to_string_lossy()));
-            readable.push(path);
-            Some(hook)
+            Some(path)
         }
     };
+    let hook = output
+        .as_ref()
+        .map(|path| format!("cat {}", shell_quote(&path.to_string_lossy())));
     let spec = HeadlessSpec {
         prompt: case.followup_task.clone(),
         model: opts.model.clone(),
@@ -195,7 +280,7 @@ fn run_inner(
             timeout: opts.agent_timeout,
             sandbox: Some(Policy {
                 writable: vec![work.clone()],
-                readable,
+                readable: output.into_iter().collect(),
                 files: vec![login.file.clone()],
                 network: true,
             }),
@@ -483,6 +568,13 @@ mod tests {
     impl Exec for Fake {
         fn run(&self, spec: &ProcSpec) -> io::Result<ProcOutput> {
             self.calls.borrow_mut().push(spec.clone());
+            if spec.env.iter().any(|(name, _)| name == "AIMEM_DATA_DIR") {
+                return Ok(ProcOutput {
+                    code: Some(0),
+                    stdout: r#"{"systemMessage":"memory: 1 records"}"#.into(),
+                    ..Default::default()
+                });
+            }
             let is_judge = spec.env.contains(&("AIMEM_INTERNAL".into(), "1".into()));
             let is_agent = (spec.program == "claude" || spec.program == "codex") && !is_judge;
             if is_agent {
@@ -557,6 +649,7 @@ mod tests {
             )
         });
         RunOptions {
+            memory: None,
             model: Some("m".into()),
             reasoning_effort: None,
             judge_model: "j".into(),
@@ -578,6 +671,55 @@ mod tests {
         "    defs = GLOSSARY[platform_id(slug)]\n",
         "    return {\"definitions\": {k: v for k, v in defs.items() if v}}\n"
     );
+
+    #[test]
+    fn memory_on_mounts_only_rendered_briefing_in_agent_sandbox() {
+        let case = case("metric-glossary");
+        let fake = fake(CLAUDE_OUT, None, String::new());
+        let dir = tmp("memory-on");
+        let stores = dir.join("stores");
+        let source = stores.join(&case.id);
+        std::fs::create_dir_all(&source).unwrap();
+        let database = source.join("local.sqlite3");
+        std::fs::write(&database, b"placeholder for mount test").unwrap();
+        let hook = dir.join("aimem-hook");
+        let mut opts = opts();
+        opts.memory = Some(LocalMemory {
+            hook: hook.clone(),
+            stores,
+            workspace: "eval".into(),
+        });
+        let rec = run_case(
+            &fake,
+            &case,
+            AgentKind::Claude,
+            Condition::On,
+            &opts,
+            "on",
+            &dir,
+        );
+        assert!(rec.valid, "{:?}", rec.error);
+        let calls = fake.calls.borrow();
+        let briefing = calls[0].sandbox.as_ref().unwrap();
+        assert!(!briefing.network);
+        assert_eq!(briefing.writable, [dir.join("memory/capture")]);
+        assert_eq!(
+            briefing.files[0],
+            (database, dir.join("memory/local.sqlite3"))
+        );
+        assert!(briefing.readable.contains(&hook));
+        let agent = &calls[1];
+        let policy = agent.sandbox.as_ref().unwrap();
+        assert_eq!(policy.readable, [dir.join("memory-hook-output.json")]);
+        assert_eq!(policy.writable, [dir.join("work")]);
+        assert_eq!(policy.files.len(), 1);
+        assert!(
+            agent
+                .args
+                .iter()
+                .any(|arg| arg.contains("memory-hook-output.json"))
+        );
+    }
 
     #[test]
     fn unchanged_repo_fails_every_fact_and_oracle_hook_is_wired() {

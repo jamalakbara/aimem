@@ -32,7 +32,7 @@
 - Spool lokal + ekstraksi dengan satu provider (diselaraskan dengan 07) + penyimpanan SQLite.
 - Briefing awal sesi dari record `active`.
 - Pindai secret sederhana dan incognito dasar sejak awal (jangan ditunda).
-- Eksperimen sebelum default dikunci (13 §4.2): ablation penyaringan keluaran tool, perbandingan tiga kandidat ekstraktor (menutup Q1), aturan asal bukti, penjaga gema.
+- Eksperimen sebelum default dikunci (13 §4.2): ablation penyaringan keluaran tool, perbandingan dua kandidat ekstraktor (D69, menutup Q1), aturan asal bukti, penjaga gema.
 - Penghapusan blok `<aimem-memory>` dan sesi tak terdaftar ditahan + peringatan aktif sudah ada di prototipe (04 §2, §7).
 - Sinkron awal wajib dan status cache kosong (05 §6) berlaku juga di mode lokal bila ada lebih dari satu sumber.
 - **Selesai bila:** G1 lulus pada replay set dan pada pemakaian nyata beberapa hari.
@@ -49,7 +49,7 @@ Gerbang kualitas saja membuat G1 bisa terus "hampir". M0 + M1 mencakup banyak ha
 | 2 | Replay set 12–15 kasus dibekukan (dev + held-out), harness on/off, baseline tanpa memory | **G0**: baseline tercatat |
 | 3 | Hook + spool + pindai secret + incognito + penyaringan 3 level; ekstraksi satu provider → SQLite | Pipeline berjalan ujung ke ujung pada 1 kasus |
 | 4 | Briefing `SessionStart` + FTS per-prompt; putaran eval pertama | Angka pertama recall, noise, biaya per sesi |
-| 5 | Eksperimen 13 §4.2 (ablation, 3 ekstraktor, aturan asal bukti), kalibrasi judge | Level penyaringan dan ekstraktor terpilih (dev set) |
+| 5 | Eksperimen 13 §4.2 (ablation, 2 ekstraktor, aturan asal bukti), kalibrasi judge | Level penyaringan dan ekstraktor terpilih (dev set) |
 | 6 | Konfirmasi di held-out, pemakaian nyata beberapa hari, keputusan G1 | **G1**: lulus / belum meyakinkan / gagal |
 
 **Batas (D32, direvisi 2026-12-05):** N = **6 minggu** kerja sampai G1 dinilai; anggaran uang X = **US$100 total** untuk evaluasi dan API. X **tidak** mencakup langganan yang sudah ada maupun token agent pembuat kode (dilacak terpisah), dan **tidak** mencakup GX atau G2 (anggaran terpisah di M4/M3). Angka ini sementara sampai pilot minggu 1 mengukur biaya nyata per jalankan agent, per sesi ekstraksi, dan per panggilan judge.
@@ -61,7 +61,7 @@ Gerbang kualitas saja membuat G1 bisa terus "hampir". M0 + M1 mencakup banyak ha
 | Pilot minggu 1 | 3–4 kasus: ukur biaya nyata per run agent, per sesi ekstraksi, per panggilan judge | US$5 |
 | Baseline G0 (sekali) | Memory-off, 12–15 kasus × 3 run. Tidak diulang antar putaran selama agent dan tugas sama | US$15 |
 | Iterasi murah | Setel prompt ekstraktor lewat recall/noise/biaya, tanpa menjalankan agent | US$15 |
-| Banding 3 ekstraktor | Di dev set; ByteDance hanya data sintetis (D15, D22) | US$10 |
+| Banding 2 ekstraktor | Di dev set (D22, D69) | US$10 |
 | Kalibrasi judge | ≥ 3 kasus dinilai manual | US$5 |
 | End-to-end dev | 1 putaran memory-on di dev set | US$12 |
 | End-to-end held-out | 1–2 putaran memory-on untuk keputusan G1 | US$25 |
@@ -77,7 +77,7 @@ Gerbang kualitas saja membuat G1 bisa terus "hampir". M0 + M1 mencakup banyak ha
 - Held-out hanya dibuka 1–2 kali; tidak ada kesempatan kedua bila hasil ambigu.
 - Hasil **"belum meyakinkan"** (13 §4.1 butir 4: perbesar ke ~30 kasus) tidak terjangkau oleh X. Putuskan **sebelum mulai** apa yang dilakukan bila itu terjadi: tambah dana kecil, atau tambah kasus lewat langganan, atau pilihan (a)/(b).
 - Ablation (penyaringan tiga level, aturan asal bukti D20) dinilai lewat metrik murah (recall, noise, biaya), bukan dampak tugas end-to-end; bukti lebih lemah untuk mengunci default.
-- Banding tiga ekstraktor di dev set kecil: selisih kecil bisa derau dan salah memilih pemenang.
+- Banding dua ekstraktor di dev set kecil: selisih kecil bisa derau dan salah memilih pemenang.
 - Iterasi dengan model agent lebih kecil dapat tidak persis mewakili agent sungguhan; konfirmasi akhir wajib di agent sungguhan.
 - Judge mungkin tidak sekuat yang dianjurkan; bila kesepakatan dengan manusia < 0,8 (13 §4.1 butir 5), pengulangan memakan cadangan.
 - Pemakaian nyata beberapa hari (gratis) adalah bukti pelengkap, bukan pengganti.

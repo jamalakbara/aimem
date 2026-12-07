@@ -89,7 +89,7 @@ Dijalankan di set **dev**, lalu pemenang dikonfirmasi di **held-out** (§1).
 | Eksperimen | Variabel | Diukur | Yang dikunci |
 |------------|----------|--------|--------------|
 | **Ablation penyaringan keluaran tool** | `drop` / `errors` / `full` (04 §2) | Recall fakta penting (terutama `attempt` dan fakta tak terduga) vs token ekstraksi | Level default (awal: `errors`) |
-| **Perbandingan ekstraktor** (menutup 16 Q1) | Tiga kandidat: satu murah, satu menengah, satu ByteDance (**hanya data sintetis**) | Recall, noise, kejujuran bukti, biaya, latensi | Ekstraktor default untuk data nyata (bukan ByteDance, D15) |
+| **Perbandingan ekstraktor** (menutup 16 Q1) | Dua kandidat OpenAI yang sudah diuji di dev (D69) | Recall, noise, kejujuran bukti, biaya, latensi | Ekstraktor default untuk data nyata (D69) |
 | **Aturan asal bukti** (04 §3) | Aturan `auto` hanya bila ada bukti pengguna: nyala vs mati | Recall record `auto`, tingkat suntik-salah, hasil tugas | Mempertahankan atau melonggarkan aturan; dampak pada fakta yang hanya diamati agent |
 | **Penjaga gema** (04 §5) | Nyala vs mati | Kenaikan keyakinan palsu pada record yang sering disuntikkan | Konfirmasi aturan |
 | **Sumber tambahan: thinking dan subagent** (D52) | Dilewati (default) vs disertakan, masing-masing | Recall fakta penting yang **hanya** ada di thinking/subagent vs token ekstraksi; cukup metrik ekstraksi, tanpa menjalankan agent | Tetap dilewati, atau ditambahkan ke adapter + 03 §12 |
@@ -263,6 +263,90 @@ Fixture sintetis memuat catatan aktif di dua workspace. Prompt singkat dan promp
 
 Dari 50 pemanggilan setelah 5 pemanasan pada 1.000 catatan sintetis, `UserPromptSubmit` memiliki median 14,94 ms dan p95 23,54 ms (anggaran p95 ≤ 100 ms). Pada pengukuran ulang, probe start FTS memiliki median 4,12 ms. Uji fungsional ini tidak mengukur kualitas retrieval pada replay set. Biaya API US$0.
 
+## 13. Jalur replay memory-on lokal M1
+
+`aimem-eval run --agent claude --condition on` menjalankan hook produk dengan masukan sintetis `SessionStart` di sandbox terpisah tanpa jaringan. Claude menerima keluaran JSON hook di `SessionStart`. Siapkan biner `aimem-hook` untuk `--memory-hook`, ID workspace untuk `--memory-workspace`, dan direktori dengan satu `<case-id>/local.sqlite3` hasil ingest lokal per kasus untuk `--memory-stores`. Database dan biner dipasang baca-saja di sandbox hook. Setiap percobaan mendapat direktori penanda hook sendiri. Sandbox Claude hanya menerima JSON briefing, tanpa akses ke database dan biner. Tes dan judge menggunakan kebijakan sandbox yang sama seperti kondisi lain.
+
+Untuk uji prototipe ekstraktor v0, `<case-id>/briefing-record` opsional berisi satu ULID yang dipilih manusia lewat mekanisme produk D64. Catat penggunaan pilihan manual saat melaporkan hasil karena pilihan itu memengaruhi briefing. Replay ini mengukur briefing `SessionStart`. Pencarian `UserPromptSubmit` tetap diuji terpisah seperti di §12.
+
+Kondisi ini membutuhkan database yang telah disiapkan dari transkrip sintetis. Bukti G1 masih menunggu ekstraksi dan replay berbayar, pembandingan hasil, serta dogfood. Kasus held-out tetap memakai konfigurasi yang sudah dibekukan di set dev.
+
+### Putaran eksplorasi dev (2026-12-06)
+
+Delapan kasus dev diproses dari sembilan sesi sintetis lewat hook capture dan `aimem ingest-local`. Baseline memakai Claude Code 2.1.335 dengan model `sonnet`. Replay memory-on memakai versi dan nama model yang sama, `gpt-4o-mini` untuk ekstraksi, prompt ekstraktor v0, dan level `errors`. Untuk setiap kasus, percobaan memakai satu ULID unverified yang dipilih secara deterministik dari urutan ID naik, tanpa membaca label kasus untuk memilihnya. Pilihan ini bersifat sementara dan tidak mewakili pemilihan catatan otomatis. Set held-out tetap tertutup.
+
+| Level keluaran tool | Panggilan | Token masuk | Token keluar | Catatan tersimpan | Estimasi biaya API |
+|---|---:|---:|---:|---:|---:|
+| `drop` | 9 | 16.212 | 4.558 | 31 | US$0,00517 |
+| `errors` | 9 | 17.252 | 4.528 | 38 | US$0,00530 |
+| `full` | 9 | 45.011 | 4.343 | 25 | US$0,00936 |
+
+Jumlah catatan dan token berasal dari SQLite produk. Estimasi memakai [tarif token standar OpenAI](https://developers.openai.com/api/docs/pricing) dan kolom penggunaan per percobaan. Capture `full` pada satu transkrip dengan biner debug tidak memublikasikan segmen. Percobaan dilanjutkan dengan biner release dan semua sembilan sesi berhasil diproses. Penilaian recall dan noise per level masih diperlukan sebelum memilih default.
+
+Perbandingan ekstraktor di bawah menggunakan `aimem-eval extract` dengan transkrip dev yang sama dan judge `sonnet`. Ini mengukur keluaran ekstraktor di harness sebelum validasi evidence dan penyimpanan produk. Satu panggilan per model per kasus. Recall dirata-ratakan per kasus, dan catatan tanpa padanan dihitung di delapan kasus.
+
+| Model | Recall fakta penting | Recall semua fakta | Catatan tanpa padanan | Estimasi biaya API |
+|---|---:|---:|---:|---:|
+| `gpt-4o-mini` | 0,750 | 0,608 | 16 | US$0,01018 |
+| `gpt-4.1-mini` | 1,000 | 0,929 | 24 | US$0,03215 |
+
+`gpt-4.1-mini` dipilih sebagai pembanding yang tersedia untuk API dan format prompt yang sama. Kedua model tetap kandidat eksperimen untuk pemilihan M1 (D69). Kalibrasi judge terhadap manusia dan keputusan model default masih terbuka. Estimasi biaya API baru untuk 43 panggilan ekstraksi sekitar **US$0,0622**. Agent dan judge memakai langganan Claude Code. Sumber tarif API adalah [OpenAI API Pricing](https://developers.openai.com/api/docs/pricing).
+
+### Hasil replay dev
+
+Putaran dengan briefing terisolasi menghasilkan **24 run valid**. Seluruh run mendapat satu catatan. Tiga run `portfolio-selected-works` selesai tanpa berkas tugas dan dinilai gagal tanpa panggilan judge. Sebagai kontrol kalibrasi, satu run oracle pada kasus itu menulis berkas dan mendapat skor 1,0.
+
+| Kasus | Lulus off | Lulus on | Fakta off | Fakta on |
+|---|---:|---:|---:|---:|
+| chatlog-skip-rules | 0/3 | 0/3 | 0/12 | 1/12 |
+| eval-budget-plan | 0/3 | 0/3 | 3/18 | 5/18 |
+| merge-revert-reland | 0/3 | 0/3 | 3/15 | 3/15 |
+| metric-glossary | 0/3 | 3/3 | 12/15 | 15/15 |
+| portfolio-selected-works | 0/3 | 0/3 | 0/18 | 0/18 |
+| row-filter-retire | 0/3 | 0/3 | 0/15 | 9/15 |
+| scroll-curve-spec | 0/3 | 0/3 | 0/15 | 3/15 |
+| skills-everywhere | 0/3 | 0/3 | 0/15 | 4/15 |
+| Total dev | 0/24 | 3/24 | 18/123 | 40/123 |
+
+Putaran awal yang masih memasang database di namespace agent dicatat terpisah dan tidak digabungkan dengan skor di tabel. Termasuk putaran awal, putaran terisolasi, dua smoke test, kontrol oracle, dan penilaian ekstraksi, biaya setara API Claude sekitar US$5,14 lewat langganan.
+
+Perbaikan tingkat lulus terkonsentrasi pada satu kasus. Hasil dev ini belum cukup untuk mengunci konfigurasi atau memberi vonis G1. Ambang kualitas final, kalibrasi manusia, penilaian recall dan noise per level, eksperimen aturan bukti dan gema pada provider nyata, held-out, serta pemakaian beberapa hari masih terbuka.
+
+### Eksperimen lanjutan dev (2026-12-06)
+
+`aimem-eval judge-records --records-dir DIR` menilai kembali record yang sudah diekstrak menggunakan prompt recall dan judge tersandbox yang sama. Direktori input berisi satu array JSON `<case-id>.json` per kasus. Untuk pengukuran berikut, array berisi tipe, judul, isi, dan kutipan bukti dari SQLite produk. Semua 24 penilaian valid. Tidak ada ekstraksi ulang untuk tabel ini.
+
+| Level | Recall fakta penting | Recall semua fakta | Catatan tanpa padanan |
+|---|---:|---:|---:|
+| `drop` | 0,667 | 0,521 | 8 dari 31 |
+| `errors` | 0,625 | 0,608 | 7 dari 38 |
+| `full` | 0,521 | 0,429 | 7 dari 25 |
+
+Recall adalah rata-rata per kasus. `errors` mempertahankan recall semua fakta tertinggi pada putaran ini. `drop` sedikit lebih tinggi pada fakta penting. Dengan satu ekstraksi per kondisi, hasil ini mempertahankan `errors` sebagai default sementara. Catatan tanpa padanan adalah ukuran noise relatif terhadap label kasus.
+
+**Asal bukti.** Dari 38 catatan mode `errors`, 18 didukung bukti pengguna dan 20 didukung bukti agent. Saat hanya 18 catatan berbukti pengguna diberikan kepada judge, recall fakta penting menjadi 0,271 dan recall semua fakta menjadi 0,292, dengan empat catatan tanpa padanan. Ini mengukur kehilangan cakupan jika kelayakan dibatasi ke bukti pengguna. Status kepercayaan di database prototipe tetap `unverified`. Dampaknya pada tingkat suntik-salah dan hasil tugas masih perlu diuji sebelum menilai perubahan D20.
+
+**Penjaga gema.** Empat ingest `gpt-4o-mini` memakai salinan database yang sama. Tiap sesi berisi satu pengulangan keputusan oleh agent dan satu batas batch baru yang dinyatakan pengguna. Untuk kutipan verbatim, echo tersimpan saat penjaga mati dan tersaring saat penjaga aktif. Untuk parafrase, echo tersimpan pada kedua kondisi. Fakta pengguna baru tersimpan pada keempat kondisi. Ini satu kontrol sintetis per kondisi.
+
+**Thinking dan subagent.** Ada 41 blok thinking dengan 5.517 karakter dan nol baris sidechain dalam transkrip dev beku. Pada delapan kasus, menyertakan teks thinking melalui varian transkrip meningkatkan recall semua fakta dari 0,608 menjadi 0,700, menurunkan recall fakta penting dari 0,750 menjadi 0,708, dan menaikkan token masukan dari 50.995 menjadi 52.378. Sebuah kontrol sintetis terpisah menaruh F5 hanya pada keluaran sidechain. Ketika dilewati, ekstraktor mendapatkan F2 dari sesi utama. Ketika disertakan, ia mendapatkan F2 dan F5. Kontrol itu menguji bahwa membuang sidechain dapat menghilangkan fakta unik. Set dev saat ini tidak mengukur seberapa sering hal itu terjadi.
+
+Biaya tambahan putaran ini diperkirakan **US$0,0110** untuk 14 panggilan ekstraksi. Biaya setara API penilaian sekitar **US$1,31** melalui langganan Claude Code. Kalibrasi manusia masih terbuka. D69 mengeluarkan ByteDance dari perbandingan M1. Konfigurasi final, hasil held-out, dan dogfood belum dikunci sebagai bukti G1.
+
+### Kalibrasi dengan penilaian manusia (2026-12-06)
+
+Penilaian manusia mencakup seluruh 17 kriteria dari tiga keluaran. Perbandingan memakai label `met` dari `judge.json` yang sudah tersimpan untuk keluaran yang sama, dengan ID kriteria R1 dan seterusnya. Kolom estimasi semantik dan literal dari lembar penilaian tidak masuk perhitungan.
+
+| Kasus | Kondisi | Run | Kesepakatan |
+|---|---|---|---:|
+| `eval-budget-plan` | on | `1796572284-eval-budget-plan-claude-on` | 5/6 |
+| `merge-revert-reland` | on | `1796572284-merge-revert-reland-claude-on` | 5/5 |
+| `portfolio-selected-works` | oracle | `1796572487-portfolio-selected-works-claude-oracle` | 6/6 |
+| **Total** | | | **16/17 (94,1%)** |
+
+Perbedaan tunggal ada pada `eval-budget-plan` R2. Label manusia adalah memenuhi. Judge menilai tidak memenuhi karena keluaran menetapkan batas lunak US$40 dan batas keras US$60, sementara rubrik beku meminta berhenti pada 75% atau US$45. Label manusia dipertahankan untuk pengukuran kesepakatan. Rubrik, prompt, dan hasil replay sebelumnya tetap berlaku.
+
+Kesepakatan melampaui ambang usulan 0,8 di §4.1. Sampelnya kecil dan mencakup satu keluaran `oracle`. Kalibrasi manusia untuk rubrik tugas ini selesai. Pemilihan konfigurasi final, konfirmasi held-out, dan dogfood masih terbuka sebelum keputusan G1. Tidak ada panggilan berbayar tambahan untuk kalibrasi ini.
+
 ### Protokol konfirmasi G1 sebelum membuka held-out (2026-12-06)
 
 Untuk menguji prototipe yang sudah dipakai di replay dev, konfigurasi konfirmasi adalah Claude Code 2.1.335 `sonnet`, judge `sonnet` dengan rubrik v0, level keluaran tool `errors`, dan ekstraksi produk `gpt-4o-mini` dengan prompt v0. Briefing `SessionStart` memakai keluaran hook terisolasi dan satu record unverified yang dipilih menurut urutan ID naik dalam database yang sudah disiapkan, dengan aturan sama seperti dev. Konfigurasi ini menguji produk yang sudah punya pembanding end-to-end. Pemilihan default produksi Q1 belum ditutup oleh perbandingan ekstraktor mentah.
@@ -274,3 +358,23 @@ Untuk menguji prototipe yang sudah dipakai di replay dev, konfigurasi konfirmasi
 - **Vonis.** Ambang konfirmasi dan dogfood harus sama-sama terpenuhi sebelum G1 dinyatakan lulus. Selisih kecil, sampel dogfood yang belum cukup, atau hasil berpasangan yang belum dapat dinilai dicatat sebagai belum meyakinkan. Ikuti aturan berhenti §4.1 dan 15 bila hasil menunjukkan kegagalan.
 
 Protokol ini disiapkan sebelum melihat hasil held-out. §4.1 mensyaratkan commit ambang bertanggal sebelum hasil keluar.
+
+### Hasil konfirmasi held-out (2026-12-06)
+
+Protokol dikomit di `a967e2a` sebelum evaluasi dimulai. Enam kasus held-out menghasilkan 18 run memory-on valid dengan Claude Code 2.1.335, alias `sonnet` yang teresolusi menjadi `claude-sonnet-5-5`, serta enam penilaian recall atas record hasil ingest. Baseline §9 mendokumentasikan versi CLI dan alias yang sama. ID model yang teresolusi pada G0 belum dapat diverifikasi dari artefak yang tersedia, sehingga perbandingan fakta terhadap G0 diperlakukan sebagai deskriptif.
+
+| Kasus | Lulus off | Lulus on | Fakta off | Fakta on |
+|---|---:|---:|---:|---:|
+| env-from-example | 0/3 | 0/3 | 7/15 | 9/15 |
+| hero-live-log | 0/3 | 0/3 | 0/18 | 0/18 |
+| hotfix-release-flow | 0/3 | 0/3 | 0/18 | 1/18 |
+| local-stack-runbook | 0/3 | 0/3 | 3/18 | 4/18 |
+| memory-product-brief | 0/3 | 0/3 | 0/18 | 0/18 |
+| ratio-delta-relative | 0/3 | 0/3 | 0/15 | 12/15 |
+| **Total** | **0/18** | **0/18** | **10/102** | **26/102** |
+
+Recall rata-rata fakta penting **0,611** melewati ambang 0,60. Recall semua fakta **0,489**. Noise **9/26 (34,6%)** melewati batas maksimal 25%. Tak satu pun kasus membaik pada tingkat lulus, di bawah syarat minimal dua kasus. Pada dua dari enam kasus, record tunggal yang disuntikkan tidak memiliki padanan fakta berlabel menurut judge recall, walaupun record lain di SQLite memiliki padanan. Ini menunjukkan keterbatasan pemilihan satu record menurut urutan ID.
+
+Tujuh panggilan ekstraksi memakai 14.488 token masukan dan 3.734 token keluaran. Estimasi dari tarif standar OpenAI **US$0,00441** total dan median **US$0,00067 per sesi**. Konversi median pada 100 sesi sekitar **US$0,067 per bulan**. Agent dan judge berjalan lewat langganan Claude Code dengan biaya ekuivalen API sekitar US$2,31.
+
+**Vonis putaran: konfigurasi prototipe ini gagal pada konfirmasi held-out.** Dogfood belum dijalankan. Hasil held-out ini tidak boleh dipakai untuk menyetel pemilihan catatan, prompt, atau filter. Kerjakan perbaikan pada data dev sebelum putaran konfirmasi yang disepakati berikutnya.

@@ -27,7 +27,7 @@
 | D19 | Blok `<aimem-memory>` dibuang dari turn di device (hook dan daemon, dengan tes kontrak); ekstraktor mengabaikan kutipan `ref rec_…`; **penjaga gema** untuk evidence dari turn yang menyusul suntikan | 04 §2, §5 |
 | D20 | **`auto` hanya bila ada ≥ 1 evidence `origin=user`**; bukti hanya agent/tool → `unverified`. Dampaknya diukur di eval | 03 §2.3, 04 §3, 10 §4 |
 | D21 | Penyaringan keluaran tool tiga level (`drop`/`errors`/`full`); default awal `errors` + path yang disentuh; ablation recall vs biaya di M1 sebelum dikunci | 04 §2, 13 §4.2 |
-| D22 | Judge dari keluarga model berbeda, model terkuat terjangkau, tetap sama dalam satu putaran. Q1 ditutup lewat perbandingan tiga ekstraktor di dev set, dikonfirmasi di held-out; plus cek realisme privat | 13 §4.2 |
+| D22 | Judge dari keluarga model berbeda, model terkuat terjangkau, tetap sama dalam satu putaran. Q1 ditutup lewat perbandingan tiga ekstraktor di dev set, dikonfirmasi di held-out; plus cek realisme privat. Jumlah kandidat diperbarui oleh D69 | 13 §4.2 |
 | D23 | Gerbang **GU**: 3–5 developer luar, build lokal, ≥ 2 minggu, sebelum M5. G3 tetap untuk validasi tim | 13 §4, 15 |
 | D24 | **Sinkron awal wajib** saat `install`/`use`; sesi dengan cache kosong/usang tetap berjalan, status jelas, sinkron latar dipicu lewat sinyal lokal | 05 §6, 14 §2 |
 | D25 | **Tulis lewat MCP dibatasi:** `remember` oleh agent selalu `unverified` + `origin=agent`; `correct` hanya mengusulkan (record `proposed` + `proposal`); `forget` hanya mengarsipkan record milik sesi itu sendiri atau mengusulkan; `verified` dan hapus sungguhan hanya manusia via CLI/web; kuota per sesi; semua diaudit | 04 §6, 03 §11, 10 §4 |
@@ -73,6 +73,8 @@
 | D65 | **Penjaga gema lokal (M1).** Ikat ref briefing ke workspace dan batas byte transkrip yang diketahui. Abaikan salinan verbatim yang didukung bukti sesudah batas pada file yang sama. Untuk pengguna, pertahankan giliran yang menambah informasi. | 03 §15, 04 §5 |
 | D66 | **Flush akhir lokal Claude Code (M1).** `SessionEnd` memakai jalur capture, checkpoint, batas waktu, dan penyaringan yang sama dengan `Stop`. Ia menulis satu delta ke spool tanpa memanggil ekstraktor. | 04 §1.1 |
 | D67 | **FTS per prompt lokal Claude Code (M1).** `UserPromptSubmit` membaca FTS5 secara lokal, memakai pencocokan dua istilah unik dan urutan BM25. Batasi lima record aktif yang memenuhi scope dan trust, anggaran 1.800 byte, serta dedupe lintas injeksi satu sesi. Ambang awal menunggu evaluasi. | 03 §15, 05 §1.2 |
+| D68 | **Replay memory-on Claude Code (M1).** Harness menjalankan hook produk dengan masukan sintetis `SessionStart` di sandbox tanpa jaringan. Database sintetis hasil ingest dan biner dipasang baca-saja di sandbox hook. Sandbox agent hanya menerima JSON briefing lewat `SessionStart`. Penanda hook terpisah per percobaan. Pemilihan satu ULID untuk catatan unverified mengikuti jalur pemilihan eksplisit D64 dan dilaporkan bila dipakai. | 13 §13 |
+| D69 | **ByteDance dikeluarkan dari evaluasi dan penggunaan aimem v2** (2026-12-06, keputusan pemilik produk). Untuk M1, pilih di antara dua kandidat OpenAI yang sudah diuji pada dev, lalu konfirmasi di held-out sesuai D22. Keputusan ini menggantikan ketentuan kandidat ByteDance di D7 dan D15 serta jumlah kandidat di D22. | 07 §2, 13 §4.2, 15 M1, Q1 |
 
 ## 2. Diputuskan sebagai usulan (menunggu konfirmasi)
 
@@ -85,7 +87,7 @@
 
 | ID | Pertanyaan | Default yang direkomendasikan | Perlu diputuskan sebelum |
 |----|-----------|-------------------------------|--------------------------|
-| Q1 | LLM ekstraksi default? | **Cara menutup sudah diputuskan (D22):** bandingkan tiga kandidat (murah, menengah, ByteDance hanya sintetis) di dev set, konfirmasi di held-out. Pemenangnya belum ada | M1 |
+| Q1 | LLM ekstraksi default? | **Cara menutup (D22, D69):** bandingkan dua kandidat OpenAI di dev set, lalu konfirmasi pilihan di held-out. Pemenangnya belum ada | M1 |
 | Q2 | Default retensi transkrip mentah? Apakah `0` untuk workspace sensitif? | 14 hari; 0 tersedia. **Diterima sebagai default 2026-12-04; tinjau ulang di M2** | M2 |
 | Q3 | Database hosted? | Postgres + ekstensi vektor; SQLite untuk lokal. **Diterima sebagai default 2026-12-04; tinjau ulang di M5** (setelah verifikasi pgvector di M0) | M5 |
 | Q4 | Kemampuan hook Codex? | **Terjawab (2026-12-05, D53):** Codex 0.172.0 punya `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, **`SessionEnd`** (terpicu di `codex exec`), dll.; `additionalContext` (dan stdout biasa) dari `SessionStart` dan `UserPromptSubmit` sampai ke model; hook dari `-c hooks.*` yang belum dipercaya tidak terpicu di `codex exec` (diamati sekali). Hasil: 06 §5.1 | M0 |

@@ -25,13 +25,12 @@ Provider dipilih lewat konfigurasi per deployment dan dapat dioverride per works
 | Pilihan | Kelebihan | Kekurangan |
 |---------|-----------|------------|
 | **API model murah** (kelas kecil dari penyedia mana pun) | Kualitas baik, cepat, biaya terprediksi | Konten dikirim ke penyedia; perlu diungkapkan |
-| **Model ByteDance** (Doubao/Seed via Volcano Engine atau BytePlus ModelArk) | Kandidat biaya rendah; API umumnya kompatibel OpenAI *(verifikasi)* | Lokasi data/region, kepatuhan, kepercayaan pelanggan; harus diungkapkan; uji kualitas pada bahasa campuran Indonesia-Inggris |
 | **Model lokal di server kita** (mis. via server kompatibel OpenAI) | Data tidak keluar infrastruktur | Kualitas ekstraksi lebih rendah; biaya GPU |
 | **Agent headless** (`claude -p`, `codex exec`) | Memakai langganan yang ada | Memakai kuota; lebih lambat; risiko loop hook (04 §7); tidak cocok untuk layanan hosted multi-pengguna |
 
 Aturan pemilihan: **dipilih berdasarkan evaluasi** (13) pada sesi nyata yang sama, bukan reputasi. Syarat minimum: patuh skema JSON, paham bahasa campuran, latensi dan harga sesuai anggaran.
 
-**Aturan ByteDance (D15):** model ByteDance boleh masuk evaluasi, tetapi **hanya dengan data sintetis**. Ia **tidak** menjadi default untuk data nyata sampai tinjauan hukum (10 §8) selesai, dan setelah itu hanya **opt-in per workspace**.
+**Cakupan M1 (D69).** Evaluasi dan penggunaan aimem v2 mengecualikan ByteDance. Pemilihan ekstraktor M1 membandingkan dua kandidat OpenAI yang sudah diuji di dev.
 
 Konsekuensi hosted: penyedia LLM adalah *subprocessor* data pelanggan. Daftar penyedia aktif harus tercantum di kebijakan privasi, dan pelanggan dapat meminta penyedia tertentu dikecualikan (10 §7).
 

@@ -2,20 +2,22 @@
 //! only place that touches the clock, env and real processes/network.
 //!
 //!   aimem-eval validate [--split S]
-//!   aimem-eval run --agent claude|codex --condition off|oracle [--case ID ...]
+//!   aimem-eval run --agent claude|codex --condition off|oracle|on [--case ID ...]
 //!                  [--split S] [--repeat N] [--model M] [--effort E]
 //!                  [--judge-model M] [--timeout-mins N]
+//!   memory-on requires --memory-hook FILE --memory-stores DIR --memory-workspace ID
 //!   aimem-eval extract --base-url URL --api-key-file FILE --model M
 //!                  --price-in X --price-out Y [--price-cached X]
 //!                  [--case ID ...] [--split S] [--judge-model M]
+//!   aimem-eval judge-records --records-dir DIR [--case ID ...] [--split S]
 //!
 //! `--split dev|held-out|all` picks cases by split (docs/13 §1). `run` and
 //! `extract` default to `dev`, so held-out cases only run when asked for;
 //! `validate` defaults to `all`. `--repeat N` runs the batch N times.
 //!
-//! `run` starts agents and `extract` calls a paid API: ask first (AGENTS.md).
+//! `run`, `extract`, and `judge-records` use agents, providers, or judges: ask first.
 //! Every agent, hidden check and judge runs under bubblewrap (Linux only,
-//! D55); without a working `bwrap` both commands refuse to start. Agents
+//! D55); without a working `bwrap` these commands refuse to start. Agents
 //! get a private copy of the user's login, and a run is refused (the batch
 //! stops) if that login would need a refresh before the run could end.
 //! Results are appended as JSON lines to `<out>/results.jsonl` and
@@ -26,10 +28,10 @@ use aimem_eval::case::{
     Case, DEFAULT_RUN_SPLIT, SplitFilter, SuccessCheck, load_all, rounds, select,
 };
 use aimem_eval::exec::RealExec;
-use aimem_eval::extract::{ExtractOptions, Prices, extract_case};
+use aimem_eval::extract::{ExtractOptions, Prices, extract_case, judge_saved_records};
 use aimem_eval::judge::JUDGE_TIMEOUT;
 use aimem_eval::login::{Logins, MARGIN, OutLock, sweep};
-use aimem_eval::run::{AgentKind, Condition, RunOptions, run_case};
+use aimem_eval::run::{AgentKind, Condition, LocalMemory, RunOptions, run_case};
 use aimem_eval::sandbox::SandboxExec;
 use aimem_providers::OpenAiCompat;
 use std::io::Write;
@@ -69,7 +71,7 @@ impl Args {
 fn main() -> ExitCode {
     let mut argv: Vec<String> = std::env::args().skip(1).collect();
     if argv.is_empty() {
-        eprintln!("usage: aimem-eval validate | run ... | extract ... (see source header)");
+        eprintln!("usage: aimem-eval validate | run ... | extract ... | judge-records ...");
         return ExitCode::from(2);
     }
     let cmd = argv.remove(0);
@@ -78,6 +80,7 @@ fn main() -> ExitCode {
         "validate" => validate(&mut args),
         "run" => run(&mut args),
         "extract" => extract(&mut args),
+        "judge-records" => judge_records(&mut args),
         other => Err(format!("unknown command {other:?}")),
     };
     match result {
@@ -233,11 +236,30 @@ fn run(args: &mut Args) -> Result<bool, String> {
     };
     let condition = match args.need("--condition")?.as_str() {
         "off" => Condition::Off,
+        "on" if agent == AgentKind::Claude => Condition::On,
+        "on" => return Err("Memory-on is available only for Claude Code".into()),
         "oracle" => Condition::Oracle,
         c => return Err(format!("unknown condition {c:?}")),
     };
     let (rubric_template, rubric_prompt) = prompt("judge/rubric-v0.md")?;
+    let memory = if condition == Condition::On {
+        let hook = std::fs::canonicalize(args.need("--memory-hook")?)
+            .map_err(|e| format!("Resolve memory hook: {e}"))?;
+        let stores = std::fs::canonicalize(args.need("--memory-stores")?)
+            .map_err(|e| format!("Resolve memory stores: {e}"))?;
+        if !hook.is_file() || !stores.is_dir() {
+            return Err("Memory-on needs a hook binary and a case-store directory".into());
+        }
+        Some(LocalMemory {
+            hook,
+            stores,
+            workspace: args.need("--memory-workspace")?,
+        })
+    } else {
+        None
+    };
     let opts = RunOptions {
+        memory,
         model: args.take("--model"),
         reasoning_effort: args.take("--effort"),
         judge_model: args
@@ -284,6 +306,7 @@ fn run(args: &mut Args) -> Result<bool, String> {
         }
         let cond = match condition {
             Condition::Off => "off",
+            Condition::On => "on",
             Condition::Oracle => "oracle",
         };
         let agent_name = match agent {
@@ -402,6 +425,54 @@ fn extract(args: &mut Args) -> Result<bool, String> {
                 .unwrap_or_default()
         );
         all_ok &= rep.error.is_none();
+    }
+    Ok(all_ok)
+}
+
+fn judge_records(args: &mut Args) -> Result<bool, String> {
+    let records_dir = PathBuf::from(args.need("--records-dir")?);
+    let judge_model = args
+        .take("--judge-model")
+        .unwrap_or_else(|| "sonnet".into());
+    let out = out_dir(args)?;
+    let cases = cases(args, DEFAULT_RUN_SPLIT)?;
+    args.done()?;
+    let (recall_template, recall_prompt) = prompt("judge/recall-v0.md")?;
+    let logins = logins();
+    let exec = sandbox()?;
+    let opts = ExtractOptions {
+        extract_template: "",
+        recall_template: &recall_template,
+        extract_prompt: "",
+        recall_prompt: &recall_prompt,
+        provider: "saved-records",
+        judge_model: &judge_model,
+        logins: &logins,
+        prices: Prices {
+            input: 0.0,
+            output: 0.0,
+            cached_input: None,
+        },
+    };
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let _lock = OutLock::take(&out)?;
+    sweep(&out);
+    let mut all_ok = true;
+    for case in &cases {
+        logins.check(AgentKind::Claude, 2 * JUDGE_TIMEOUT + MARGIN)?;
+        let source = records_dir.join(format!("{}.json", case.id));
+        let records = serde_json::from_reader(
+            std::fs::File::open(&source).map_err(|e| format!("{}: {e}", source.display()))?,
+        )
+        .map_err(|e| format!("{}: {e}", source.display()))?;
+        let (_, dir) = unique_dir(&out.join("extract"), &case.id)?;
+        let report = judge_saved_records(&exec, case, &opts, &dir, records);
+        append(&out.join("recall.jsonl"), &report)?;
+        println!(
+            "{} recall_high={:?} recall_all={:?} unmatched={:?} error={:?}",
+            case.id, report.recall_high, report.recall_all, report.unmatched_notes, report.error
+        );
+        all_ok &= report.error.is_none();
     }
     Ok(all_ok)
 }

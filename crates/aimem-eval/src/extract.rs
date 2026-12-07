@@ -67,7 +67,29 @@ pub fn extract_case(
     opts: &ExtractOptions<'_>,
     out_dir: &Path,
 ) -> ExtractReport {
-    let mut rep = ExtractReport {
+    let mut rep = new_report(case, opts);
+    if let Err(e) = inner(provider, exec, case, opts, out_dir, &mut rep) {
+        rep.error = Some(e);
+    }
+    rep
+}
+
+pub fn judge_saved_records(
+    exec: &dyn Exec,
+    case: &Case,
+    opts: &ExtractOptions<'_>,
+    out_dir: &Path,
+    records: Vec<Value>,
+) -> ExtractReport {
+    let mut report = new_report(case, opts);
+    if let Err(err) = evaluate_records(exec, case, opts, out_dir, records, &mut report) {
+        report.error = Some(err);
+    }
+    report
+}
+
+fn new_report(case: &Case, opts: &ExtractOptions<'_>) -> ExtractReport {
+    ExtractReport {
         case_id: case.id.clone(),
         case_version: case.version,
         split: case.split,
@@ -89,11 +111,7 @@ pub fn extract_case(
         unmatched_notes: None,
         judge_cost_usd: None,
         error: None,
-    };
-    if let Err(e) = inner(provider, exec, case, opts, out_dir, &mut rep) {
-        rep.error = Some(e);
     }
-    rep
 }
 
 fn inner(
@@ -126,6 +144,17 @@ fn inner(
         .and_then(|v| v.get("records").cloned())
         .and_then(|r| r.as_array().cloned())
         .ok_or("extractor reply has no records array")?;
+    evaluate_records(exec, case, opts, out_dir, records, rep)
+}
+
+fn evaluate_records(
+    exec: &dyn Exec,
+    case: &Case,
+    opts: &ExtractOptions<'_>,
+    out_dir: &Path,
+    records: Vec<Value>,
+    rep: &mut ExtractReport,
+) -> Result<(), String> {
     rep.notes = records.len();
 
     let facts: String = case
