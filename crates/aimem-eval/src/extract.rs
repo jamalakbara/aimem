@@ -203,11 +203,13 @@ fn validate_recall(case: &Case, n_notes: usize, v: &Value) -> Result<(), String>
         }
     }
     let in_range = |x: &Value| x.as_u64().is_some_and(|i| (i as usize) < n_notes);
-    if let Some(u) = v.get("unmatched_notes") {
-        let ok = u.as_array().is_some_and(|a| a.iter().all(in_range));
-        if !ok {
-            return Err("unmatched_notes must be in-range note indexes".into());
-        }
+    let unmatched = v["unmatched_notes"]
+        .as_array()
+        .ok_or("missing unmatched_notes array")?;
+    let unique: std::collections::BTreeSet<_> =
+        unmatched.iter().filter_map(Value::as_u64).collect();
+    if unique.len() != unmatched.len() || !unmatched.iter().all(in_range) {
+        return Err("unmatched_notes must contain unique in-range note indexes".into());
     }
     Ok(())
 }
@@ -348,6 +350,14 @@ mod tests {
         assert!((rep.recall_high.unwrap() - 2.0 / 3.0).abs() < 1e-9);
         assert!((rep.recall_all.unwrap() - 0.5).abs() < 1e-9);
         assert_eq!(rep.unmatched_notes, Some(1));
+        let mut report: Value =
+            serde_json::from_slice(&std::fs::read(dir.join("recall.json")).unwrap()).unwrap();
+        assert!(validate_recall(&case, 3, &report).is_ok());
+        report["unmatched_notes"] = serde_json::json!([2, 2]);
+        assert!(validate_recall(&case, 3, &report).is_err());
+        report.as_object_mut().unwrap().remove("unmatched_notes");
+        assert!(validate_recall(&case, 3, &report).is_err());
+
         assert_eq!(rep.judge_cost_usd, Some(0.02));
         assert_eq!(rep.case_version, case.version);
         assert_eq!(rep.extract_prompt, "extract/v0.md@x");

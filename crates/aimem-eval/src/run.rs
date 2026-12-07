@@ -176,11 +176,14 @@ fn prepare_briefing(
     )
     .map_err(|e| e.to_string())?;
     let mut env = vec![("AIMEM_DATA_DIR".into(), data.to_string_lossy().into_owned())];
-    match std::fs::read_to_string(source.join("briefing-record")) {
-        Ok(id) => env.push(("AIMEM_BRIEFING_RECORD".into(), id.trim().to_owned())),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+    let expect_context = match std::fs::read_to_string(source.join("briefing-record")) {
+        Ok(id) => {
+            env.push(("AIMEM_BRIEFING_RECORD".into(), id.trim().to_owned()));
+            true
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
         Err(e) => return Err(format!("Read briefing selection: {e}")),
-    }
+    };
     let out = exec
         .run(&ProcSpec {
             program: "bash".into(),
@@ -210,9 +213,7 @@ fn prepare_briefing(
     }
     let output: serde_json::Value = serde_json::from_str(&out.stdout)
         .map_err(|e| format!("Invalid product briefing output: {e}"))?;
-    if !output.is_object() {
-        return Err("Product briefing output must be a JSON object".into());
-    }
+    claude_code::hook::validate_replay_briefing(&output, expect_context)?;
     let path = run_dir.join("memory-hook-output.json");
     std::fs::write(&path, output.to_string()).map_err(|e| e.to_string())?;
     Ok(path)
