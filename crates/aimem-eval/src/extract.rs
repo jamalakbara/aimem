@@ -67,7 +67,29 @@ pub fn extract_case(
     opts: &ExtractOptions<'_>,
     out_dir: &Path,
 ) -> ExtractReport {
-    let mut rep = ExtractReport {
+    let mut rep = new_report(case, opts);
+    if let Err(e) = inner(provider, exec, case, opts, out_dir, &mut rep) {
+        rep.error = Some(e);
+    }
+    rep
+}
+
+pub fn judge_saved_records(
+    exec: &dyn Exec,
+    case: &Case,
+    opts: &ExtractOptions<'_>,
+    out_dir: &Path,
+    records: Vec<Value>,
+) -> ExtractReport {
+    let mut report = new_report(case, opts);
+    if let Err(err) = evaluate_records(exec, case, opts, out_dir, records, &mut report) {
+        report.error = Some(err);
+    }
+    report
+}
+
+fn new_report(case: &Case, opts: &ExtractOptions<'_>) -> ExtractReport {
+    ExtractReport {
         case_id: case.id.clone(),
         case_version: case.version,
         split: case.split,
@@ -89,11 +111,7 @@ pub fn extract_case(
         unmatched_notes: None,
         judge_cost_usd: None,
         error: None,
-    };
-    if let Err(e) = inner(provider, exec, case, opts, out_dir, &mut rep) {
-        rep.error = Some(e);
     }
-    rep
 }
 
 fn inner(
@@ -126,6 +144,17 @@ fn inner(
         .and_then(|v| v.get("records").cloned())
         .and_then(|r| r.as_array().cloned())
         .ok_or("extractor reply has no records array")?;
+    evaluate_records(exec, case, opts, out_dir, records, rep)
+}
+
+fn evaluate_records(
+    exec: &dyn Exec,
+    case: &Case,
+    opts: &ExtractOptions<'_>,
+    out_dir: &Path,
+    records: Vec<Value>,
+    rep: &mut ExtractReport,
+) -> Result<(), String> {
     rep.notes = records.len();
 
     let facts: String = case
@@ -174,11 +203,13 @@ fn validate_recall(case: &Case, n_notes: usize, v: &Value) -> Result<(), String>
         }
     }
     let in_range = |x: &Value| x.as_u64().is_some_and(|i| (i as usize) < n_notes);
-    if let Some(u) = v.get("unmatched_notes") {
-        let ok = u.as_array().is_some_and(|a| a.iter().all(in_range));
-        if !ok {
-            return Err("unmatched_notes must be in-range note indexes".into());
-        }
+    let unmatched = v["unmatched_notes"]
+        .as_array()
+        .ok_or("missing unmatched_notes array")?;
+    let unique: std::collections::BTreeSet<_> =
+        unmatched.iter().filter_map(Value::as_u64).collect();
+    if unique.len() != unmatched.len() || !unmatched.iter().all(in_range) {
+        return Err("unmatched_notes must contain unique in-range note indexes".into());
     }
     Ok(())
 }
@@ -319,6 +350,14 @@ mod tests {
         assert!((rep.recall_high.unwrap() - 2.0 / 3.0).abs() < 1e-9);
         assert!((rep.recall_all.unwrap() - 0.5).abs() < 1e-9);
         assert_eq!(rep.unmatched_notes, Some(1));
+        let mut report: Value =
+            serde_json::from_slice(&std::fs::read(dir.join("recall.json")).unwrap()).unwrap();
+        assert!(validate_recall(&case, 3, &report).is_ok());
+        report["unmatched_notes"] = serde_json::json!([2, 2]);
+        assert!(validate_recall(&case, 3, &report).is_err());
+        report.as_object_mut().unwrap().remove("unmatched_notes");
+        assert!(validate_recall(&case, 3, &report).is_err());
+
         assert_eq!(rep.judge_cost_usd, Some(0.02));
         assert_eq!(rep.case_version, case.version);
         assert_eq!(rep.extract_prompt, "extract/v0.md@x");
